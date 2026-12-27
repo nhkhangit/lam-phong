@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101923">
+  <link rel="icon" href="data:,">
+  <title>Lâm Phong · Tạo nhân vật 3D | Geometal Games</title>
+  <meta name="description" content="Nắn gương mặt, phối tiên bào, thử quyền, cước và kiếm. Tải nhân vật Lâm Phong dạng GLB kèm khung xương và chuyển động để dùng trong game.">
+  <link rel="canonical" href="https://games.geometal.store/lam-phong/">
+  <meta property="og:title" content="Lâm Phong · Tạo nhân vật 3D">
+  <meta property="og:image" content="https://games.geometal.store/lam-phong/data/mau-0.webp">
+  <link rel="preload" href="data/game.bin" as="fetch" crossorigin="anonymous">
+  <link rel="stylesheet" href="viewer.css">
+  <link rel="stylesheet" href="portrait.css">
+  <link rel="stylesheet" href="export.css">
+  <script defer src="vendor/three.local.js"></script>
+  <script defer src="vendor/icons.local.js"></script>
+  <script defer src="js/state.js"></script>
+  <script defer src="js/surfaces.js"></script>
+  <script defer src="js/model.js"></script>
+  <script defer src="js/sculpt.js"></script>
+  <script defer src="js/character.js"></script>
+  <script defer src="js/effects.js"></script>
+  <script defer src="js/glow.js"></script>
+  <script defer src="js/world.js"></script>
+  <script defer src="data/goc-may.js"></script>
+  <script defer src="js/cameras.js"></script>
+  <script defer src="js/face-library.js"></script>
+  <script defer src="js/face-grips.js"></script>
+  <script defer src="js/face-editor.js"></script>
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/glb-materials.js"></script>
+  <script defer src="js/glb.js"></script>
+  <script defer src="js/export.js"></script>
+  <script defer src="js/main.js"></script>
+</head>
+<body>
+  <main id="app">
+    <canvas id="viewport" tabindex="0" aria-label="Mô hình Lâm Phong. Kéo để xoay, cuộn để phóng to, kéo chuột phải để dịch khung hình."></canvas>
+    <div class="shade"></div>
+    <header class="identity normal">
+      <a class="back-games glass" href="https://games.geometal.store/" title="Về Geometal Games" aria-label="Về Geometal Games"><i data-lucide="arrow-left"></i></a>
+      <div><h1>Lâm Phong</h1><p id="phase">Kết ấn</p></div>
+    </header>
+    <nav id="view-tools" class="normal" aria-label="Công cụ">
+      <button id="reset" title="Đặt lại góc nhìn (R)" aria-label="Đặt lại góc nhìn"><i data-lucide="focus"></i></button>
+      <button id="full" title="Toàn màn hình (F)" aria-label="Toàn màn hình"><i data-lucide="expand"></i></button>
+      <button id="show-gear" title="Trang bị và bộ xương (G)" aria-controls="gear" aria-expanded="false"><i data-lucide="shirt"></i>Trang bị</button>
+      <button id="edit-face" title="Chỉnh mặt (C)" aria-controls="atelier"><i data-lucide="scan-face"></i>Chỉnh mặt</button>
+      <button id="export-model" class="primary" aria-haspopup="dialog"><i data-lucide="file-down"></i>Xuất GLB</button>
+    </nav>
+    <aside id="gear" class="glass normal" aria-label="Trang bị và bộ xương" hidden>
+      <div class="headline"><h2>Trang bị</h2><button id="hide-gear" title="Đóng (Esc)" aria-label="Đóng bảng trang bị"><i data-lucide="x"></i></button></div>
+      <div id="wardrobe">
+        <div id="dyes" class="segments" role="group" aria-label="Màu tiên bào">
+          <button data-color="day" aria-pressed="true"><i data-lucide="sun"></i>Bạch Vũ</button>
+          <button data-color="night" aria-pressed="false"><i data-lucide="moon"></i>Huyền Kim</button>
+        </div>
+        <div class="gear-row"><label><input data-group="crown" type="checkbox" checked role="switch">Phát quan</label></div>
+        <div class="gear-row"><label><input data-group="shoulders" type="checkbox" checked role="switch">Giáp vai</label>
+          <button data-piece="shoulders" data-side="L" aria-pressed="true" aria-label="Giáp vai trái">Trái</button>
+          <button data-piece="shoulders" data-side="R" aria-pressed="true" aria-label="Giáp vai phải">Phải</button>
+        </div>
+        <div class="gear-row"><label><input data-group="breast" type="checkbox" checked role="switch">Hộ tâm</label></div>
+        <div class="gear-row"><label><input data-group="bracers" type="checkbox" checked role="switch">Giáp tay</label>
+          <button data-piece="bracers" data-side="L" aria-pressed="true" aria-label="Giáp tay trái">Trái</button>
+          <button data-piece="bracers" data-side="R" aria-pressed="true" aria-label="Giáp tay phải">Phải</button>
+        </div>
+        <div class="gear-row"><label><input data-group="robe" type="checkbox" checked role="switch">Tà áo và ngọc bội</label></div>
+        <div class="gear-row"><label><input data-group="weapon" type="checkbox" role="switch">Kiếm Trường Phong</label></div>
+        <div class="gear-row"><label><input data-group="halo" type="checkbox" role="switch">Pháp luân Tam Nhật</label></div>
+        <div class="gear-row rig"><label><input id="bones" type="checkbox" role="switch">Bộ xương</label><i data-lucide="bone"></i></div>
+      </div>
+    </aside>
+    <section id="player" class="glass normal" aria-label="Chuyển động">
+      <div class="motions" role="group" aria-label="Chọn tư thế hoặc bài võ">
+        <button data-motion="4" aria-pressed="true" title="Kết ấn (5)">Kết ấn</button>
+        <button data-motion="3" title="Dáng đứng (4)">Dáng đứng</button>
+        <button data-motion="5" title="Tỉ lệ hình thể (6)">Tỉ lệ</button>
+        <button data-motion="0" title="Quyền pháp (1)">Quyền pháp</button>
+        <button data-motion="1" title="Cước pháp (2)">Cước pháp</button>
+        <button data-motion="2" title="Kiếm pháp (3)">Kiếm pháp</button>
+      </div>
+      <div class="scrub">
+        <button id="back" aria-label="Lùi một khung" title="Lùi một khung (←)"><i data-lucide="step-back"></i></button>
+        <button id="playback" aria-label="Tạm dừng" title="Tạm dừng (Space)"><i data-lucide="pause"></i></button>
+        <button id="next" aria-label="Tiến một khung" title="Tiến một khung (→)"><i data-lucide="step-forward"></i></button>
+        <input type="range" min="1" max="150" value="1" step="1" id="progress" aria-label="Khung hình">
+        <output id="clock" for="progress">001</output>
+        <button id="speed" title="Tốc độ phát" aria-label="Tốc độ phát">1×</button>
+        <button id="effects" title="Hiệu ứng chiêu thức (V)" aria-label="Hiệu ứng chiêu thức" aria-pressed="true"><i data-lucide="sparkles"></i></button>
+        <button id="signature" title="Xem tuyệt kỹ (T)"><i data-lucide="crosshair"></i><span>Long Quyền</span></button>
+      </div>
+    </section>
+    <aside class="guide normal"><i data-lucide="mouse"></i>Kéo để xoay <b></b> Cuộn để thu phóng</aside>
+    <section id="atelier" aria-label="Chỉnh mặt" hidden>
+      <div id="grips" hidden></div>
+      <nav id="angles" class="glass" aria-label="Góc nhìn gương mặt">
+        <button data-az="0" title="Chính diện" aria-pressed="true">Thẳng</button>
+        <button data-az="35" title="Góc ba phần tư">3/4</button>
+        <button data-az="90" title="Nghiêng">Nghiêng</button>
+        <button data-zoom="1.17" aria-label="Thu nhỏ" title="Thu nhỏ"><i data-lucide="zoom-out"></i></button>
+        <button data-zoom=".855" aria-label="Phóng to" title="Phóng to"><i data-lucide="zoom-in"></i></button>
+        <button id="face-reset-view" aria-label="Căn lại gương mặt" title="Căn lại gương mặt (R)"><i data-lucide="focus"></i></button>
+      </nav>
+      <div id="face-tools">
+        <output id="grip-readout" class="glass" hidden></output>
+        <button class="glass" id="sculpt" title="Kéo chấm trên mặt theo chiều ngang và dọc" aria-pressed="false"><i data-lucide="crosshair"></i>Nắn mặt</button>
+        <button class="glass" id="compare" title="Giữ để xem gương mặt trước khi chỉnh" aria-pressed="false"><i data-lucide="square-split-horizontal"></i><span>Giữ để so sánh</span></button>
+      </div>
+      <div id="face-panel" class="glass">
+        <div class="headline"><h2>Chỉnh mặt</h2>
+          <button id="undo" title="Hoàn tác (Ctrl Z)" aria-label="Hoàn tác"><i data-lucide="undo-2"></i></button>
+          <button id="redo" title="Làm lại (Ctrl Y)" aria-label="Làm lại"><i data-lucide="redo-2"></i></button>
+          <button id="defaults" title="Về mặc định" aria-label="Về mặc định"><i data-lucide="rotate-ccw"></i></button>
+        </div>
+        <nav id="sections" aria-label="Bộ phận"></nav>
+        <div id="fields" class="fields">
+          <section id="templates">
+            <div class="portraits"></div>
+            <div id="custom-looks"></div>
+            <button id="save-look"><i data-lucide="bookmark-plus"></i>Lưu mẫu riêng</button>
+            <p class="face-hint">Chạm vào mặt để chọn vùng. Bật Nắn mặt để kéo trực tiếp các điểm sáng.</p>
+          </section>
+        </div>
+        <div class="face-footer">
+          <div class="files">
+            <button id="load-file" title="Đọc mẫu từ tệp JSON"><i data-lucide="file-up"></i>Nhập mẫu</button>
+            <input type="file" id="face-file" accept=".json,application/json" hidden>
+            <button id="save-file" title="Lưu thông số khuôn mặt"><i data-lucide="file-down"></i>Xuất JSON</button>
+            <button id="export-face" aria-haspopup="dialog" title="Xuất nhân vật 3D với gương mặt đang chỉnh"><i data-lucide="move-3d"></i>Xuất GLB</button>
+          </div>
+          <div class="actions">
+            <button id="cancel-face" title="Hủy chỉnh sửa (Esc)">Hủy</button>
+            <button id="apply-face" class="primary"><i data-lucide="check"></i>Áp dụng</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <dialog id="name-look" class="glass">
+      <form method="dialog">
+        <h2>Lưu mẫu riêng</h2>
+        <label for="look-input">Tên mẫu</label>
+        <input id="look-input" required maxlength="38" autocomplete="off" placeholder="Nhập tên">
+        <div class="actions"><button type="button" value="cancel">Hủy</button><button value="save" class="primary">Lưu mẫu</button></div>
+      </form>
+    </dialog>
+    <dialog id="export-dialog" class="glass" aria-labelledby="export-title">
+      <form id="export-form">
+        <div class="headline">
+          <h2 id="export-title">Xuất nhân vật 3D</h2>
+          <button type="button" id="close-export" title="Đóng (Esc)" aria-label="Đóng xuất nhân vật"><i data-lucide="x"></i></button>
+        </div>
+        <p id="outfit"></p>
+        <fieldset>
+          <legend>Độ chi tiết</legend>
+          <label class="level">
+            <input type="radio" name="quality" value="game" checked>
+            <span><strong>Cho game</strong><small id="mesh-count"></small></span>
+          </label>
+          <label class="level">
+            <input type="radio" name="quality" value="studio">
+            <span><strong>Bản gốc</strong><small id="studio-count"></small></span>
+          </label>
+        </fieldset>
+        <label for="animation-set">Chuyển động</label>
+        <select id="animation-set" name="motion">
+          <option value="all">Cả 6 bài võ và tư thế</option>
+          <option value="current"></option>
+          <option value="rig">Chỉ lấy khung xương và nhân vật</option>
+        </select>
+        <label class="sword-choice"><input type="checkbox" id="include-sword" name="sword">Kèm kiếm Trường Phong và vỏ kiếm</label>
+        <p id="export-info">GLB gồm lưới rời, vật liệu và 90 xương. Sân tập, ánh sáng và hiệu ứng chiêu thức chỉ hiện trong bản xem.</p>
+        <output id="export-status" role="status"></output>
+        <button type="submit" class="primary" id="download-glb"><i data-lucide="file-down"></i>Tải GLB</button>
+        <div class="export-links">
+          <a href="https://github.com/nhkhangit/lam-phong" target="_blank" rel="noopener noreferrer">Mã nguồn và hướng dẫn</a>
+          <a href="https://github.com/nhkhangit/lam-phong/releases" target="_blank" rel="noopener noreferrer">Tệp Blender</a>
+        </div>
+      </form>
+    </dialog>
+    <output id="effect-status" class="glass normal" role="status" hidden></output>
+    <div id="notice" role="status" hidden></div>
+    <div class="loading" role="status" id="loading"><span></span><output>Đang mở mô hình…</output><button class="primary" hidden>Thử lại</button><a href="https://games.geometal.store/">Về Geometal Games</a></div>
+    <noscript>Hãy bật JavaScript để xem nhân vật trong WebGL.</noscript>
+  </main>
+</body>
+</html>

@@ -1,0 +1,126 @@
+// Bề mặt theo vị trí lúc may. Thớ vải, vết xước và lỗ chân lông đi theo da và xương.
+;((app, T) => {
+  const grain = `
+    varying vec3 restPoint;
+    float hash31(vec3 p) {
+      p = fract(p * vec3(.1031,.1030,.0973));
+      p += dot(p, p.yxz + 33.33);
+      return fract((p.x + p.y) * p.z);
+    }
+    float grainAt(vec3 p) {
+      vec3 i = floor(p);
+      vec3 f = fract(p);
+      f = f * f * (3. - 2. * f);
+      vec2 e = vec2(0., 1.);
+      return mix(
+        mix(mix(hash31(i), hash31(i + e.yxx), f.x),
+            mix(hash31(i + e.xyx), hash31(i + e.yyx), f.x), f.y),
+        mix(mix(hash31(i + e.xxy), hash31(i + e.yxy), f.x),
+            mix(hash31(i + e.xyy), hash31(i + e.yyy), f.x), f.y), f.z);
+    }
+    float sampleGrain(float frequency) {
+      vec3 p = restPoint * frequency;
+      float spread = max(length(dFdx(p)), length(dFdy(p)));
+      return (grainAt(p) - .5) * (1. - smoothstep(1.1, 3.6, spread));
+    }
+  `
+
+  const surfaces = {
+    skin: `
+      float pores = sampleGrain(1560.);
+      float detail = sampleGrain(427.);
+      float flush = sampleGrain(37.);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.866,.520,.441), .075);
+      diffuseColor.rgb *= 1. + vec3(.058,.067,.065)*flush + .038*pores + .032*detail;
+      float relief = .000029*pores + .000035*detail;
+    `,
+    hair: `
+      float phase = uvFibre.x + .010 * sin(11. * uvFibre.y + uvFibre.x * 5.4);
+      float scale = min(1., 1./max(1., fwidth(phase)*84.));
+      float line = (.58 * sin(phase*157.0796) + .33 * sin(phase*295.31) + .17 * sin(phase*483.805)) * scale;
+      diffuseColor.rgb *= 1.24 + .58*line;
+      float relief = .000039*line;
+    `,
+    silk: `
+      vec3 p = restPoint;
+      float fiber = sampleGrain(523.);
+      float ground = sampleGrain(127.);
+      float u = dot(p, vec3(24.,15.6,0.));
+      float v = dot(p, vec3(.63,-1.75,24.));
+      vec2 phase = vec2(u+v, u-v);
+      float band = smoothstep(.77,.96, max(cos(6.283185*phase.x),cos(6.283185*phase.y)));
+      float embroidery = band*(.43+.57*pow(abs(cos(3.1415926*(v-u))),2.)) *
+                         (1. - smoothstep(.08,.57,length(fwidth(phase))));
+      diffuseColor.rgb *= 1. + .17*embroidery + .32*fiber + .122*ground;
+      float relief = .00017*fiber + .00023*ground + .00013*embroidery;
+    `,
+    garment: `
+      float fiber = sampleGrain(419.);
+      float ground = sampleGrain(84.);
+      diffuseColor.rgb *= 1. + .37*fiber + .144*ground;
+      float relief = .000185*fiber + .00021*ground;
+    `,
+    bronze: `
+      float scratch = sampleGrain(429.) + .53*sampleGrain(242.);
+      float patina = sampleGrain(63.) + .32*sampleGrain(17.);
+      diffuseColor.rgb *= 1. + .29*scratch + vec3(.43,.32,.25)*patina;
+      float relief = .000082*scratch + .000130*patina;
+    `,
+    hide: `
+      float grain = sampleGrain(355.);
+      float mottling = sampleGrain(53.);
+      diffuseColor.rgb *= 1. + .24*grain + .283*mottling;
+      float relief = .00028*grain + .0003*mottling;
+    `
+  }
+
+  function materialType(key) {
+    if (key.startsWith('hair') || key === 'strand') return 'hair'
+    if (key === 'skin') return 'skin'
+    if (['cloth','trim','brocade','shadowSilk'].includes(key)) return 'silk'
+    if (['pants','dark','crimson','lining','cloud'].includes(key)) return 'garment'
+    if (['leather','welt','boot','wrap'].includes(key)) return 'hide'
+    if (['brass','gold','iron','oxid','lightgold'].includes(key)) return 'bronze'
+  }
+
+  app.finishSurface = (name, material) => {
+    const type = materialType(name)
+    if (!type) return
+    material.customProgramCacheKey = () => type
+    material.onBeforeCompile = shader => {
+      if (type === 'skin') {
+        shader.vertexShader = 'attribute float crease;attribute float gloss;varying float contact;varying float silkGloss;\n' +
+          shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nsilkGloss=gloss;contact=crease;')
+        shader.fragmentShader = 'varying float contact;varying float silkGloss;\n' +
+          shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+            #include <roughnessmap_fragment>
+            roughnessFactor = mix(roughnessFactor,.272,silkGloss);`)
+      }
+      shader.vertexShader = 'varying vec2 uvFibre;varying vec3 restPoint;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nrestPoint=position;uvFibre=uv;')
+      shader.fragmentShader = "varying vec2 uvFibre;\n" + grain + shader.fragmentShader.replace(
+        '#include <color_fragment>', '#include <color_fragment>\n' + surfaces[type]
+      ).replace('#include <lights_fragment_end>', `
+        #include <lights_fragment_end>
+        ${type === 'skin' ? `
+          // Soft forward scatter on curved areas of bare skin.
+          vec3 transmitted = diffuseColor.rgb * vec3(.91,.794,.778);
+          reflectedLight.directDiffuse = .795 * reflectedLight.directDiffuse + .19 * transmitted;
+          reflectedLight.directSpecular *= .68 + .55 * silkGloss;
+          reflectedLight.indirectSpecular *= .61 + .37 * silkGloss;
+          float shadow = smoothstep(.10, .918, contact);
+          reflectedLight.directSpecular *= 1. - .996 * shadow;
+          reflectedLight.indirectSpecular *= 1. - .99 * shadow;
+          reflectedLight.directDiffuse *= 1. - .721 * shadow;
+          reflectedLight.indirectDiffuse *= 1. - .51 * shadow;` : ''}
+      `).replace('#include <normal_fragment_maps>', `
+        #include <normal_fragment_maps>
+        vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
+        vec3 vx = cross(dy, normal), vy = cross(normal, dx);
+        float volume = dot(dx, vx);
+        vec3 gradient = sign(volume) * (dFdx(relief)*vx + dFdy(relief)*vy);
+        normal = normalize(normal - gradient / max(abs(volume),1.e-10));
+      `)
+    }
+  }
+})(window.ThanhVan, window.THREE)

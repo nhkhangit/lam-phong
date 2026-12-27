@@ -1,0 +1,7 @@
+node_modules/
+*.blend[0-9]*
+*.log
+.DS_Store
+*.glb
+*.zip
+.env*

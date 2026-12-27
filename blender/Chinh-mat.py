@@ -1,0 +1,208 @@
+"""LÂM PHONG • Nhấn Alt P trong Text Editor để thêm bảng Lâm Phong vào thanh bên (N).
+Mô hình vẫn sử dụng các thuộc tính của Chỉnh mặt | Lâm Phong khi chưa mở bảng này.
+"""
+import bpy
+import json
+import math
+from pathlib import Path
+from bpy.props import EnumProperty, IntProperty, StringProperty
+from bpy_extras.io_utils import ImportHelper, ExportHelper
+
+# Bảng tên và khoảng giá trị được đóng gói cùng nhân vật.
+DATA = json.loads(bpy.data.texts["Lâm Phong • Thông số"].as_string())
+SCHEMA = {f["id"]: f for f in DATA["fields"]}
+RIG = "Lâm Phong | Rig"
+TABS = list(dict.fromkeys(f["section"] for f in DATA["fields"]))
+
+def controller():
+    return bpy.data.objects[DATA["controller"]]
+
+def channel(name):
+    return '["' + bpy.utils.escape_identifier(name) + '"]'
+
+def read_face():
+    panel = controller()
+    return {"version": DATA["version"], "values": {
+        key: panel[field["name"]] for key, field in SCHEMA.items()
+    }}
+
+def apply_face(record):
+    if not isinstance(record, dict) or record.get("version") != DATA["version"]:
+        raise ValueError("Phiên bản mẫu mặt không phù hợp.")
+    values = record.get("values")
+    if not isinstance(values, dict) or not set(values).issubset(SCHEMA):
+        raise ValueError("Dữ liệu gương mặt không hợp lệ.")
+    panel = controller()
+    pending = {}
+    for key, field in SCHEMA.items():
+        value = values.get(key, 0)
+        if type(value) not in (int, float) or not (field["min"] <= value <= field["max"]):
+            raise ValueError("Ngoài phạm vi · " + field["label"])
+        if "choices" in field and not float(value).is_integer():
+            raise ValueError("Mã màu không hợp lệ.")
+        pending[field["name"]] = int(value) if "choices" in field else float(value)
+    backup = {p: panel[p] for p in pending}
+    try:
+        for name, value in pending.items():
+            panel[name] = value
+    except Exception:
+        for name, value in backup.items():
+            panel[name] = value
+        raise
+    finally:
+        panel.update_tag()
+        bpy.context.view_layer.update()
+
+class LAMPHONG_OT_apply_preset(bpy.types.Operator):
+    bl_idname = "lamphong.apply_preset"
+    bl_label = "Áp dụng mẫu mặt"
+    bl_options = {'REGISTER', 'UNDO'}
+    number: IntProperty(name="Mẫu", min=0, max=len(DATA["presets"])-1)
+    def execute(self, context):
+        row = DATA["presets"][self.number]
+        apply_face({"version":DATA["version"], "values":row["values"]})
+        self.report({'INFO'}, row["label"])
+        return {'FINISHED'}
+
+class LAMPHONG_OT_load_json(bpy.types.Operator, ImportHelper):
+    bl_idname = "lamphong.load_json"
+    bl_label = "Nhập mẫu JSON"
+    bl_options = {'UNDO'}
+    filename_ext = ".json"
+    filter_glob: StringProperty(default="*.json", options={'HIDDEN'})
+    def execute(self, context):
+        try:
+            path = Path(self.filepath)
+            if path.stat().st_size > 65536:
+                raise ValueError("Tệp vượt quá 64 KB.")
+            apply_face(json.loads(path.read_text(encoding="utf-8-sig")))
+        except (OSError, ValueError, TypeError, RecursionError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Đã nhập mẫu mặt")
+        return {'FINISHED'}
+
+class LAMPHONG_OT_save_json(bpy.types.Operator, ExportHelper):
+    bl_idname = "lamphong.save_json"
+    bl_label = "Xuất mẫu JSON"
+    filename_ext = ".json"
+    filter_glob: StringProperty(default="*.json", options={'HIDDEN'})
+    def execute(self, context):
+        try:
+            path = Path(self.filepath)
+            path.write_text(json.dumps(read_face(), ensure_ascii=False, indent=2), encoding="utf8")
+        except (OSError, ValueError) as exc:
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Đã xuất mẫu mặt")
+        return {'FINISHED'}
+
+class LAMPHONG_OT_set_action(bpy.types.Operator):
+    bl_idname = "lamphong.set_action"
+    bl_label = "Chuyển tư thế"
+    bl_options = {'UNDO'}
+    number: IntProperty(min=0, max=5)
+    def execute(self, context):
+        rig = bpy.data.objects[RIG]
+        clip = bpy.data.actions.get(DATA["actions"][self.number])
+        if clip is None:
+            self.report({'ERROR'},"Hãy kiểm tra tên Action.")
+            return {'CANCELLED'}
+        rig.animation_data_create()
+        rig.animation_data.action = clip
+        rig.animation_data.action_slot = clip.slots[0]
+        context.scene.frame_set(1)
+        return {'FINISHED'}
+
+class LAMPHONG_OT_portrait(bpy.types.Operator):
+    bl_idname = "lamphong.portrait"
+    bl_label = "Đến gần gương mặt"
+    bl_description = "Dừng ở tư thế tỉ lệ và nhìn thẳng vào mặt. Nhấn Numpad 0 để về máy quay"
+    bl_options = {'UNDO'}
+    def execute(self, context):
+        from mathutils import Quaternion
+        if context.screen.is_animation_playing:
+            bpy.ops.screen.animation_cancel(restore_frame=False)
+        bpy.ops.lamphong.set_action(number=5)
+        rv = context.space_data.region_3d
+        rv.view_perspective = 'ORTHO'
+        rv.view_rotation = Quaternion((math.sqrt(.5),math.sqrt(.5),0.,0.))
+        rv.view_location = (0.,-.084,1.827)
+        rv.view_distance = .78
+        context.space_data.overlay.show_overlays = False
+        return {'FINISHED'}
+
+class LAMPHONG_PT_faces(bpy.types.Panel):
+    bl_label = "Chỉnh mặt"
+    bl_category = "Lâm Phong"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    @classmethod
+    def poll(cls,context):
+        return DATA["controller"] in context.scene.objects and RIG in context.scene.objects
+    def draw(self, context):
+        ui = self.layout
+        row = ui.row(align=True)
+        row.operator("lamphong.portrait", text="Cận mặt", icon='VIEWZOOM')
+        row.operator("view3d.view_camera", text="Máy quay", icon='CAMERA_DATA')
+        grid = ui.grid_flow(columns=2, even_columns=True, align=True)
+        for i, preset in enumerate(DATA["presets"]):
+            grid.operator("lamphong.apply_preset", text=preset["label"]).number = i
+        row = ui.row(align=True)
+        row.operator("lamphong.load_json",text="Nhập",icon='IMPORT')
+        row.operator("lamphong.save_json",text="Xuất",icon='EXPORT')
+        ui.separator()
+        ui.prop(context.window_manager, "lp_face_part", text="")
+        group = TABS[int(context.window_manager.lp_face_part)]
+        col = ui.column(align=True)
+        panel = controller()
+        for field in SCHEMA.values():
+            if field["section"] != group:
+                continue
+            name = field["name"]
+            col.prop(panel, channel(name), text=field["label"], slider=True)
+            if "choices" in field:
+                index = min(field["max"], max(0, panel[name]))
+                col.label(text=field["choices"][index]["label"], icon='COLOR')
+
+class LAMPHONG_PT_outfit(bpy.types.Panel):
+    bl_label = "Võ học và trang bị"
+    bl_category = "Lâm Phong"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    @classmethod
+    def poll(cls,context):
+        return RIG in context.scene.objects
+    def draw(self,context):
+        ui = self.layout
+        rig = bpy.data.objects[RIG]
+        grid = ui.grid_flow(columns=2, align=True, even_columns=True)
+        for i, name in enumerate(DATA["actions"]):
+            grid.operator("lamphong.set_action", text=name.split(" • ")[-1]).number=i
+        ui.separator()
+        for label in DATA["outfit"]:
+            ui.prop(rig, channel(label), text=label)
+
+classes = (LAMPHONG_OT_apply_preset, LAMPHONG_OT_load_json, LAMPHONG_OT_save_json, LAMPHONG_OT_set_action, LAMPHONG_OT_portrait, LAMPHONG_PT_faces, LAMPHONG_PT_outfit)
+def install():
+    owner = bpy.types.WindowManager
+    if hasattr(owner, "lp_face_part"):
+        del owner.lp_face_part
+    owner.lp_face_part = EnumProperty(name="Bộ phận", items=[(str(i), name, "") for i,name in enumerate(TABS)])
+    for cls in classes:
+        old = getattr(bpy.types, cls.__name__, None)
+        if issubclass(cls, bpy.types.Operator):
+            old = bpy.types.Operator.bl_rna_get_subclass_py("LAMPHONG_OT_" + cls.bl_idname.split(".")[1])
+        if old:
+            bpy.utils.unregister_class(old)
+        bpy.utils.register_class(cls)
+    if not bpy.app.background:
+        for screen in bpy.data.screens:
+            if screen.name == "Layout":
+                for area in screen.areas:
+                    if area.type == 'VIEW_3D':
+                        area.spaces.active.show_region_ui=True
+                        area.tag_redraw()
+    print("Lâm Phong • Mở Layout, nhấn N và chọn Lâm Phong")
+if __name__ == "__main__":
+    install()
