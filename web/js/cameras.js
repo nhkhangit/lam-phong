@@ -16,7 +16,10 @@
     controls.zoomSpeed = .92
     controls.panSpeed = .82
     controls.target.set(0,1,0)
+    const title = document.querySelector('.identity')
     const gear = document.getElementById('gear')
+    const shortcuts = document.getElementById('shortcuts')
+    const rig = document.querySelector('.rig')
     const studio = document.getElementById('face-panel')
     const angles = document.getElementById('angles')
     const guide = document.getElementById('compare')
@@ -58,9 +61,11 @@
     function frame(reset = false) {
       const width = Math.max(1, canvas.clientWidth)
       const height = Math.max(1, canvas.clientHeight)
-      let top = width < 790 ? 63 : 24
-      let bottom = height - panel.getBoundingClientRect().top + 6
+      let top = width < 790 ? 64 : 23
+      let bottom = panel.offsetHeight ? height - panel.getBoundingClientRect().top + 3 : 8
       let right = 0
+      let margin = 0
+      let offsetY = 0
       if (state.editing) {
         const box = studio.getBoundingClientRect()
         const horizontal = box.left > width * .32
@@ -73,16 +78,32 @@
         if (height <= 455) top = 14
         if (!gear.hidden) {
           const box = gear.getBoundingClientRect()
-          if (box.left > width * .34) right = width - box.left + 6
-          else top = box.bottom + 2
+          if (box.left > width * .34) {
+            right = width - box.left + 6
+            const header = title.getBoundingClientRect()
+            if (header.right + 40 > (width - right) / 2) top = header.bottom + 3
+          } else {
+            bottom = height - box.top + 8
+          }
+        } else {
+          const box = shortcuts.getBoundingClientRect()
+          if (box.left < width / 2) {
+            // Hai lối tắt nằm trên dòng thời gian khi dùng màn hình dọc.
+            top = Math.max(top, rig.getBoundingClientRect().bottom + 3)
+            bottom = height - box.top + 3
+            // Bù khoảng trống dưới chân trong tư thế bay.
+            if (state.clip === 4) offsetY = Math.min(16, (box.top - top) * .03)
+          } else {
+            margin = width - box.left + 5
+          }
         }
       }
-      const usableWidth = Math.max(width * .27, width - right)
+      const usableWidth = Math.max(width * .27, width - right - 2 * margin)
       const usableHeight = Math.max(height * .205, height - top - bottom)
       verticalRatio = height / usableHeight
       aspect = usableWidth / usableHeight
       camera.aspect = width / height
-      camera.setViewOffset(width, height, right / 2, (bottom - top) / 2, width, height)
+      camera.setViewOffset(width, height, right / 2, (bottom - top) / 2 - offsetY, width, height)
       const fit = verticalRatio * Math.max(1, (state.editing ? .75 : .73) / aspect)
       if (reset) {
         manual = false
@@ -100,7 +121,7 @@
     function portrait(az=0, reset=false) {
       stopInertia()
       manual = true
-      const span = closeSculpt ? .266 : .408
+      const span = closeSculpt ? .266 : .411
       const distance = reset ? span * previousFit / slope(camera.fov) : controls.getDistance()
       if (closeSculpt) controls.target.set(0, 1.795, .102)
       else controls.target.set(0, 1.837, .073)

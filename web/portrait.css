@@ -1,22 +1,23 @@
 :root {
-  --panel: clamp(365px, 29.5vw, 438px);
-  --outer: clamp(15px, 1.65vw, 28px);
+  --panel: clamp(366px, 30vw, 448px);
+  --outer: clamp(16px, 1.85vw, 33px);
   --center: calc((100% - var(--panel) - var(--outer)) * .5);
 }
+
 #atelier {
   position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg,#07122130, transparent 28%, transparent 60%,#09142655);
+  background: linear-gradient(90deg, #051d2630, transparent 30%, transparent 60%, #071e2666);
 }
 #atelier > * { position: absolute; pointer-events: auto }
 #face-panel {
-  top: max(var(--outer),env(safe-area-inset-top)); right: var(--outer);
-  bottom: max(var(--outer),env(safe-area-inset-bottom)); width: var(--panel);
-  display: flex; flex-direction: column; padding: 20px 21px 17px;
-  background: linear-gradient(155deg,#172739f7,#0a1520f3 80%); border-color: #d6c39d59;
+  top: max(var(--outer), env(safe-area-inset-top)); right: var(--outer);
+  bottom: max(var(--outer), env(safe-area-inset-bottom)); width: var(--panel);
+  display: flex; flex-direction: column; padding: 23px 25px 22px;
 }
-#face-panel .headline h2 { padding-top: 5px }
-#face-panel .headline button { width: 35px }
-#face-panel .headline button:disabled { opacity: .28 }
+.portraits { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 2px }
+.preset { aspect-ratio: 1.02; border-color: #c8dacf52 }
+.preset img { object-position: center 30% }
+.preset span { padding-top: 25% }
 #sections {
   display: flex; position: relative; flex: none; justify-content: space-between; gap: 2px;
   overflow: auto; scrollbar-width: none; border-bottom: var(--fine);
@@ -27,37 +28,24 @@
   border: 0; border-radius: 4px 4px 0 0; color: var(--quiet);
 }
 #sections button[aria-pressed=true] {
-  box-shadow: inset 0 -2px var(--gold); background: linear-gradient(transparent,#f3ca801a); color: var(--gold);
+  box-shadow: inset 0 -2px var(--gold); background: linear-gradient(transparent, #f3ca801a); color: var(--gold);
 }
 #fields { flex: 1; margin-inline: -9px; padding: 1px 9px 8px }
-.portraits { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
-.preset {
-  display: block; position: relative; width: 100%; min-width: 0;
-  aspect-ratio: 1 / 1.02; padding: 0; border: 1px solid #d0dbea45;
-  border-radius: 8px; overflow: hidden; isolation: isolate; background: #192739;
-}
-.preset img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .23s }
-.preset:hover img { transform: scale(1.04) }
-.preset[aria-pressed=true] { border-color: #ffd690; box-shadow: 0 0 0 1px #ffd690 }
-.preset span {
-  position: absolute; inset: auto 0 0; padding: 35px 5px 9px;
-  background: linear-gradient(transparent,#08121df0); font-size: 13px; font-weight: 580; text-shadow: 0 1px 6px black;
-}
 .preset[aria-pressed=true]::after {
   content: ''; position: absolute; right: 11px; top: 11px; width: 9px; height: 9px;
   transform: rotate(45deg); background: #ffd897; border: 2px solid #4a3316;
   outline: 1px solid #ffd897; box-shadow: 0 0 9px #0d1424b8;
 }
 #save-look, .reset-part {
-  display: flex; margin: 13px auto 0; min-height: 37px; width: 100%; font-weight: 490;
-  color: #dde6ee; border-color: #d1dce936; background-color: #dadef109;
+  display: flex; margin: 13px auto 0; min-height: 42px; width: 100%; font-weight: 490;
+  color: #e3ede9; border-color: #d1e9dc44; background-color: #dadef109;
 }
 #save-look svg { width: 16px; color: var(--gold) }
 .named-look { display: flex; align-items: center; border-bottom: var(--fine); padding: 8px 0 }
 .named-look .reopen { display: block; min-width: 0; flex: 1; text-align: left; text-overflow: ellipsis; overflow: hidden }
 .named-look .remove { color: #afbfcc; padding-inline: 9px }
 .named-look svg { width: 15px }
-.face-hint { margin: 15px auto 0; text-align: center; color: var(--quiet); font-size: 12px; line-height: 1.65; max-width: 255px }
+.face-hint { margin: 15px auto 0; text-align: center; color: #c5d6d6; font-size: 12px; line-height: 1.65; max-width: 255px }
 .parameters { display: flex; flex-direction: column; gap: 11px }
 .slider {
   display: grid; grid-template-columns: 1fr 47px 28px; align-items: center; column-gap: 5px;
@@ -75,8 +63,8 @@
 .clear:disabled { opacity: .29 }
 .slider input[type=range] {
   grid-column: 1 / -1; height: 22px; margin-top: 2px;
-  --track: linear-gradient(to right,#9fb7ca55 0 min(50%,var(--value)), var(--gold) min(50%,var(--value)) max(50%,var(--value)), #9fb7ca55 max(50%,var(--value)) 100%);
-  background: linear-gradient(#a4b7cd,#a4b7cd) center / 1px 11px no-repeat;
+  --track: linear-gradient(to right, #9fcac555 0 min(50%, var(--value)), var(--gold) min(50%, var(--value)) max(50%, var(--value)), #9fcac555 max(50%, var(--value)) 100%);
+  background: linear-gradient(#a4b7cd, #a4b7cd) center / 1px 11px no-repeat;
 }
 .pigment { order: -1; margin: 0 0 3px; padding: 3px 0 14px; border-bottom: var(--fine) }
 .pigment-name { display: flex; justify-content: space-between; font-size: 13px; font-weight: 530; margin-bottom: 13px }
@@ -84,34 +72,40 @@
 .palette { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 3px }
 .palette button {
   width: 34px; min-height: 34px; height: 34px; border-radius: 50%; padding: 0;
-  border: 1px solid #fff4; background: radial-gradient(circle at 30% 20%,#fff3,transparent 42%),var(--dye);
+  border: 1px solid #fff4; background: radial-gradient(circle at 30% 20%, #fff3, transparent 42%), var(--dye);
   box-shadow: inset 0 -4px 6px #0003;
 }
 .palette button[aria-pressed=true] { outline: 2px solid var(--gold); outline-offset: 3px }
 .palette button:hover { transform: scale(1.065) }
 .reset-part { margin-top: 4px }
 .face-footer { border-top: var(--fine); flex: none; padding-top: 8px }
-.files, .actions { display: flex; gap: 10px; align-items: center; justify-content: center }
-.files { margin-bottom: 9px; justify-content: space-around }
-.files button { color: #c1d1db; font-size: 12px; min-height: 30px }
+.files, .actions { display: flex; gap: 6px; align-items: center; justify-content: center }
+.files { gap: 2px; margin-bottom: 9px; justify-content: space-around }
+.files button { padding-inline: 4px; gap: 5px; color: #d3e5df; font-size: 12px; min-height: 30px }
 .files svg { width: 16px }
 .actions button { flex: 1; min-height: 42px; font-size: 13px }
 .actions button:not(.primary) { border: var(--fine); flex: .58 }
 #angles, #face-tools { left: var(--center); transform: translateX(-50%) }
-#angles { display: flex; top: max(var(--outer),env(safe-area-inset-top)); padding: 4px; gap: 3px; border-radius: 10px }
+#angles { display: flex; top: max(var(--outer), env(safe-area-inset-top)); padding: 4px; gap: 3px; border-radius: 6px }
 #angles button { font-size: 12px; min-height: 33px }
 #angles button:is([data-zoom], #face-reset-view) { width: 33px; padding: 0 }
 #angles button[data-az="90"] { margin-right: 6px }
 #angles svg { width: 16px }
 #face-tools {
-  display: flex; gap: 8px; bottom: max(var(--outer),env(safe-area-inset-bottom));
+  display: flex; gap: 8px; bottom: max(var(--outer), env(safe-area-inset-bottom));
 }
 #face-tools button {
   font-size: 12px; font-weight: 510; padding: 0 16px; min-height: 40px;
-  border-radius: 9px; touch-action: none; -webkit-touch-callout: none;
+  border-radius: 6px; touch-action: none; -webkit-touch-callout: none;
 }
 #face-tools svg { width: 16px }
-#face-tools button[aria-pressed=true] { color: var(--gold); border-color: var(--gold); background-color: #46371def }
+#angles, #face-tools button { background: linear-gradient(135deg, #15363de8, #0a222bf2) }
+#angles button[aria-pressed=true], #face-tools button[aria-pressed=true] {
+  color: var(--gold); background: #efd2a217; box-shadow: inset 0 0 0 1px #f2d19935;
+}
+#face-tools button[aria-pressed=true] { background-color: #19383b; border-color: var(--gold) }
+#export-face { color: var(--gold) }
+
 #atelier #grips {
   inset: 0; pointer-events: none; overflow: hidden;
 }
@@ -123,13 +117,13 @@
 .face-point::before {
   content: ''; width: 41%; height: 41%; border: 1.5px solid #ffe2a8; border-radius: 50%;
   box-shadow: 0 0 0 1px #301a1080, 0 0 8px #1d1111a0;
-  background: radial-gradient(circle,#ffe8b4 22%,#35231199 28%);
+  background: radial-gradient(circle, #ffe8b4 22%, #35231199 28%);
 }
 .sculpting #atelier > :not(#grips), .sculpting #viewport { pointer-events: none }
 #grips.pulling .face-point:not(.grabbed) { opacity: 0; pointer-events: none }
-#grips .face-point:is(:hover,.grabbed,:focus-visible)::before {
+#grips .face-point:is(:hover, .grabbed, :focus-visible)::before {
   border-color: #b2ffed; box-shadow: 0 0 0 5px #94ecd752, 0 1px 7px #02161598;
-  background: radial-gradient(circle,#b5ffe6 25%,#0c3736b3 29%);
+  background: radial-gradient(circle, #b5ffe6 25%, #0c3736b3 29%);
 }
 #grip-readout {
   position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
@@ -137,16 +131,30 @@
   color: var(--gold); white-space: pre; pointer-events: none;
 }
 @media (max-height: 718px) {
-  #grip-readout { bottom: 50%; transform: translate(-50%,50%); z-index: 1; font-size: 10px; padding: 8px 9px }
+  #grip-readout { bottom: 50%; transform: translate(-50%, 50%); z-index: 1; font-size: 10px; padding: 8px 9px }
 }
 .slider.engaged label { color: var(--gold) }
 .slider.engaged .number { border-color: var(--gold) }
-#name-look { width: min(380px,calc(100% - 26px)); padding: 24px; color: #f6f1e9 }
+#name-look { width: min(380px, calc(100% - 26px)); padding: 24px; color: #f6f1e9 }
 #name-look::backdrop { background: #02091199; backdrop-filter: blur(5px) }
 #name-look label { display: block; margin: 21px 0 7px; font-size: 13px; color: var(--quiet) }
 #look-input { display: block; width: 100%; padding: 11px; border: var(--fine); border-radius: 6px; background: #040b14c2; margin-bottom: 20px; user-select: text }
 .editing #notice { left: var(--center); bottom: 14% }
-@media(max-height: 840px) {
+
+@media (min-width: 970px) and (min-height: 840px) {
+  #sections { margin: 17px 0 18px }
+  #sections button { font-size: 14px; min-height: 46px }
+  .actions button { min-height: 46px; font-size: 14px }
+  .files button { font-size: 13px; gap: 6px }
+  .files { margin: 2px 0 12px }
+  .preset span { font-size: 14px; padding-bottom: 11px }
+}
+
+@media (max-width: 1040px), (max-height: 570px) {
+  .files button { font-size: 11.5px; gap: 4px; padding-inline: 4px }
+}
+
+@media (max-height: 840px) {
   #face-panel { padding: 14px 18px }
   #sections { margin: 6px 0 11px }
   #sections button { min-height: 36px }
@@ -157,14 +165,14 @@
   .files { margin-bottom: 5px }
   .face-hint { margin-top: 10px }
 }
-@media(max-width: 970px) {
+@media (max-width: 970px) {
   :root { --panel: 337px; --outer: 12px }
   #face-panel { padding-inline: 15px }
   #sections button { font-size: 12px }
   #angles { gap: 2px }
   #angles button { padding-inline: 8px }
 }
-@media(max-height: 570px) and (min-aspect-ratio: 5/4) {
+@media (max-height: 570px) and (min-aspect-ratio: 5/4) {
   :root { --panel: min(328px, 46%); --outer: 7px }
   #face-panel { padding: 6px 11px 8px }
   #face-panel h2 { font-size: 21px }
@@ -179,39 +187,51 @@
   .files button { min-height: 26px }
   .face-footer { padding-top: 2px }
 }
-@media(max-width: 745px) and (min-height: 571px), (max-aspect-ratio: 5/4) and (max-width: 745px) {
+@media (max-width: 745px) and (min-height: 571px), (max-aspect-ratio: 5/4) and (max-width: 745px) {
   :root { --center: 50%; --outer: 8px; --bottom-sheet: clamp(260px, 45dvh, 412px) }
   #face-panel {
     box-sizing: border-box; top: auto; right: var(--outer); left: var(--outer);
-    bottom: var(--safe); height: var(--bottom-sheet); max-height: 64%;
+    bottom: max(9px, env(safe-area-inset-bottom)); height: var(--bottom-sheet); max-height: 64%;
     width: auto; padding: 9px 13px 10px;
   }
   #face-panel h2 { font-size: 23px }
   #face-panel .headline button { min-height: 30px; height: 30px }
   #sections { margin: 3px 0 9px }
   #sections button { min-height: 35px }
-  .portraits { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px }
-  .preset { aspect-ratio: .69; max-height: clamp(78px, calc(var(--bottom-sheet) - 182px), 144px) }
+  .portraits { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px }
+  .preset { aspect-ratio: .72; max-height: clamp(78px, calc(var(--bottom-sheet) - 182px), 144px) }
   .preset span { font-size: 10.5px; padding-bottom: 5px }
   .preset[aria-pressed=true]::after { width: 7px; height: 7px; top: 6px; right: 6px }
   .face-hint { font-size: 11px; max-width: none; margin-top: 9px }
   .actions button { min-height: 37px }
   .files { margin-bottom: 4px }
   #save-look { margin-top: 9px; min-height: 33px }
-  .files button { min-height: 26px; padding-inline: 8px }
+  .files button { min-height: 26px; padding-inline: 4px; font-size: 11.5px; gap: 4px }
   #angles button { min-height: 30px; padding-inline: 6px }
   #face-tools { bottom: calc(var(--bottom-sheet) + var(--safe) + 8px) }
   #face-tools button { font-size: 11.5px; min-height: 31px; padding-inline: 12px }
   #grip-readout { font-size: 10.5px; padding: 6px 9px; bottom: calc(100% + 5px) }
   .editing #notice { bottom: calc(var(--bottom-sheet) + var(--safe) + 55px); width: max-content }
 }
-@media(max-width: 360px) {
+@media (max-width: 360px) {
   #angles button { padding-inline: 4px; font-size: 11px }
   .portraits { gap: 5px }
-  .preset span { font-size: 9.5px }
   .preset { aspect-ratio: .61 }
-  .preset span { padding-inline: 1px }
+  .preset span { font-size: 9.5px; padding-inline: 1px }
   #sections button { font-size: 11.5px }
   #face-panel { padding-inline: 10px }
   .palette button { width: 30px; min-height: 30px; height: 30px }
+}
+
+@media (max-width: 359px), (max-height: 570px) and (max-width: 620px) {
+  .files svg { display: none }
+}
+@media (max-height: 570px) and (max-width: 620px) and (min-aspect-ratio: 5/4) {
+  #angles button { padding-inline: 3px; font-size: 11px }
+  #face-tools button { padding-inline: 5px; gap: 4px }
+  #face-panel .headline h2 { font-size: 18px; gap: 0 }
+  #face-panel .headline h2::before { display: none }
+  .headline button { width: 30px }
+  .files button { font-size: 11px; padding-inline: 3px }
+  .preset span { font-size: 11px }
 }

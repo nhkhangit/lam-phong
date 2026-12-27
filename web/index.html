@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#101923">
+  <meta name="theme-color" content="#0b252e">
   <link rel="icon" href="data:,">
   <title>Lâm Phong · Tạo nhân vật 3D | Geometal Games</title>
   <meta name="description" content="Nắn gương mặt, phối tiên bào, thử quyền, cước và kiếm. Tải nhân vật Lâm Phong dạng GLB kèm khung xương và chuyển động để dùng trong game.">
@@ -40,22 +40,31 @@
     <canvas id="viewport" tabindex="0" aria-label="Mô hình Lâm Phong. Kéo để xoay, cuộn để phóng to, kéo chuột phải để dịch khung hình."></canvas>
     <div class="shade"></div>
     <header class="identity normal">
-      <a class="back-games glass" href="https://games.geometal.store/" title="Về Geometal Games" aria-label="Về Geometal Games"><i data-lucide="arrow-left"></i></a>
+      <a class="back-games round" href="https://games.geometal.store/" title="Về Geometal Games" aria-label="Về Geometal Games"><i data-lucide="arrow-left"></i></a>
       <div><h1>Lâm Phong</h1><p id="phase">Kết ấn</p></div>
     </header>
     <nav id="view-tools" class="normal" aria-label="Công cụ">
-      <button id="reset" title="Đặt lại góc nhìn (R)" aria-label="Đặt lại góc nhìn"><i data-lucide="focus"></i></button>
-      <button id="full" title="Toàn màn hình (F)" aria-label="Toàn màn hình"><i data-lucide="expand"></i></button>
-      <button id="show-gear" title="Trang bị và bộ xương (G)" aria-controls="gear" aria-expanded="false"><i data-lucide="shirt"></i>Trang bị</button>
-      <button id="edit-face" title="Chỉnh mặt (C)" aria-controls="atelier"><i data-lucide="scan-face"></i>Chỉnh mặt</button>
+      <button id="reset" class="round" title="Đặt lại góc nhìn (R)" aria-label="Đặt lại góc nhìn"><i data-lucide="focus"></i></button>
+      <button id="full" class="round" title="Toàn màn hình (F)" aria-label="Toàn màn hình"><i data-lucide="expand"></i></button>
       <button id="export-model" class="primary" aria-haspopup="dialog"><i data-lucide="file-down"></i>Xuất GLB</button>
     </nav>
-    <aside id="gear" class="glass normal" aria-label="Trang bị và bộ xương" hidden>
-      <div class="headline"><h2>Trang bị</h2><button id="hide-gear" title="Đóng (Esc)" aria-label="Đóng bảng trang bị"><i data-lucide="x"></i></button></div>
+    <nav id="shortcuts" class="normal" aria-label="Tùy chỉnh nhân vật">
+      <button id="edit-face" title="Chỉnh mặt (C)" aria-controls="atelier">
+        <img src="data/chinh-mat.webp" alt=""><span>Chỉnh mặt</span>
+      </button>
+      <button id="show-gear" title="Trang bị (G)" aria-controls="gear" aria-expanded="false">
+        <img src="data/trang-bi.webp" alt=""><span>Trang bị</span>
+      </button>
+    </nav>
+    <aside id="gear" class="glass normal" aria-label="Trang bị" hidden>
+      <div class="headline">
+        <h2>Trang bị</h2>
+        <button id="hide-gear" title="Đóng (Esc)" aria-label="Đóng bảng trang bị"><i data-lucide="x"></i></button>
+      </div>
       <div id="wardrobe">
-        <div id="dyes" class="segments" role="group" aria-label="Màu tiên bào">
-          <button data-color="day" aria-pressed="true"><i data-lucide="sun"></i>Bạch Vũ</button>
-          <button data-color="night" aria-pressed="false"><i data-lucide="moon"></i>Huyền Kim</button>
+        <div id="dyes" role="group" aria-label="Màu tiên bào">
+          <button data-color="day" aria-pressed="true"><img src="data/bach-vu.webp" alt=""><span>Bạch Vũ</span></button>
+          <button data-color="night" aria-pressed="false"><img src="data/huyen-kim.webp" alt=""><span>Huyền Kim</span></button>
         </div>
         <div class="gear-row"><label><input data-group="crown" type="checkbox" checked role="switch">Phát quan</label></div>
         <div class="gear-row"><label><input data-group="shoulders" type="checkbox" checked role="switch">Giáp vai</label>
@@ -70,30 +79,30 @@
         <div class="gear-row"><label><input data-group="robe" type="checkbox" checked role="switch">Tà áo và ngọc bội</label></div>
         <div class="gear-row"><label><input data-group="weapon" type="checkbox" role="switch">Kiếm Trường Phong</label></div>
         <div class="gear-row"><label><input data-group="halo" type="checkbox" role="switch">Pháp luân Tam Nhật</label></div>
-        <div class="gear-row rig"><label><input id="bones" type="checkbox" role="switch">Bộ xương</label><i data-lucide="bone"></i></div>
       </div>
     </aside>
-    <section id="player" class="glass normal" aria-label="Chuyển động">
+    <section id="player" class="normal" aria-label="Chuyển động">
       <div class="motions" role="group" aria-label="Chọn tư thế hoặc bài võ">
         <button data-motion="4" aria-pressed="true" title="Kết ấn (5)">Kết ấn</button>
         <button data-motion="3" title="Dáng đứng (4)">Dáng đứng</button>
         <button data-motion="5" title="Tỉ lệ hình thể (6)">Tỉ lệ</button>
-        <button data-motion="0" title="Quyền pháp (1)">Quyền pháp</button>
-        <button data-motion="1" title="Cước pháp (2)">Cước pháp</button>
-        <button data-motion="2" title="Kiếm pháp (3)">Kiếm pháp</button>
+        <button data-motion="0" aria-label="Quyền pháp" title="Quyền pháp (1)"><span>Quyền<span class="suffix"> pháp</span></span></button>
+        <button data-motion="1" aria-label="Cước pháp" title="Cước pháp (2)"><span>Cước<span class="suffix"> pháp</span></span></button>
+        <button data-motion="2" aria-label="Kiếm pháp" title="Kiếm pháp (3)"><span>Kiếm<span class="suffix"> pháp</span></span></button>
       </div>
       <div class="scrub">
         <button id="back" aria-label="Lùi một khung" title="Lùi một khung (←)"><i data-lucide="step-back"></i></button>
         <button id="playback" aria-label="Tạm dừng" title="Tạm dừng (Space)"><i data-lucide="pause"></i></button>
         <button id="next" aria-label="Tiến một khung" title="Tiến một khung (→)"><i data-lucide="step-forward"></i></button>
         <input type="range" min="1" max="150" value="1" step="1" id="progress" aria-label="Khung hình">
-        <output id="clock" for="progress">001</output>
+        <span class="counter"><output id="clock" for="progress" aria-live="off">001</output><span id="duration"></span></span>
         <button id="speed" title="Tốc độ phát" aria-label="Tốc độ phát">1×</button>
         <button id="effects" title="Hiệu ứng chiêu thức (V)" aria-label="Hiệu ứng chiêu thức" aria-pressed="true"><i data-lucide="sparkles"></i></button>
         <button id="signature" title="Xem tuyệt kỹ (T)"><i data-lucide="crosshair"></i><span>Long Quyền</span></button>
       </div>
     </section>
     <aside class="guide normal"><i data-lucide="mouse"></i>Kéo để xoay <b></b> Cuộn để thu phóng</aside>
+    <label class="rig normal" title="Hiện bộ xương (B)"><i data-lucide="bone"></i>Bộ xương<input id="bones" type="checkbox" role="switch"></label>
     <section id="atelier" aria-label="Chỉnh mặt" hidden>
       <div id="grips" hidden></div>
       <nav id="angles" class="glass" aria-label="Góc nhìn gương mặt">
@@ -121,7 +130,7 @@
             <div class="portraits"></div>
             <div id="custom-looks"></div>
             <button id="save-look"><i data-lucide="bookmark-plus"></i>Lưu mẫu riêng</button>
-            <p class="face-hint">Chạm vào mặt để chọn vùng. Bật Nắn mặt để kéo trực tiếp các điểm sáng.</p>
+            <p class="face-hint">Chạm vào vùng muốn chỉnh trên gương mặt.</p>
           </section>
         </div>
         <div class="face-footer">

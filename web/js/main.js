@@ -70,6 +70,7 @@
     const observer = new ResizeObserver(resize)
     observer.observe(canvas)
     observer.observe(document.getElementById('player'))
+    observer.observe(document.getElementById('shortcuts'))
     observer.observe(document.getElementById('face-panel'))
     observer.observe(document.getElementById('gear'))
 

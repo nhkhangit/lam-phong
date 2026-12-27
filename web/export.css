@@ -1,23 +1,6 @@
-a { color: var(--gold); text-underline-offset: 3px }
-.back-games {
-  width: 39px; height: 39px; display: grid; place-items: center;
-  pointer-events: auto; border-radius: 50%; color: var(--gold);
-}
-.back-games:hover { color: white; border-color: var(--gold) }
-.back-games svg { width: 21px; height: 21px }
-#effect-status {
-  position: absolute; top: calc(var(--header) + 64px); left: var(--gap);
-  padding: 7px 12px; font-size: 12px; pointer-events: none;
-}
-.files { gap: 3px }
-.files button { gap: 5px; padding-inline: 5px }
-#export-face { color: var(--gold) }
-@media (max-width: 1040px), (max-height: 570px) {
-  .files button { font-size: 11.5px; gap: 4px; padding-inline: 4px }
-}
 #export-dialog {
-  width: min(434px, 94vw); padding: 25px; color: #f6f1e9; line-height: 1.5;
-  background: linear-gradient(140deg, #1a2b3b, #0c1723 85%); border-color: #f3d49f50;
+  width: min(466px, 94vw); padding: 26px; color: #f6f1e9; line-height: 1.5;
+  background: linear-gradient(140deg, #16383c, #0b222b 70%); border-color: #f3d49f50;
   max-height: 94dvh; overflow: auto; overscroll-behavior: contain; color-scheme: dark;
 }
 #export-dialog::backdrop { background: #050b13a8; backdrop-filter: blur(6px) }
@@ -42,7 +25,7 @@ a { color: var(--gold); text-underline-offset: 3px }
 #animation-set {
   display: block; width: 100%; font: inherit; color: #fff; font-size: 13px;
   padding: 11px 10px; margin: 7px 0 13px; border: var(--fine); border-radius: 8px;
-  background: #0c1620; cursor: pointer;
+  background: #0b1e24; cursor: pointer;
 }
 .sword-choice { display: flex; align-items: center; gap: 9px; font-size: 13px; padding-block: 3px }
 #export-info { font-size: 12px; color: var(--quiet); margin: 16px 0; line-height: 1.6 }
@@ -52,37 +35,17 @@ a { color: var(--gold); text-underline-offset: 3px }
 .export-links { display: flex; justify-content: space-between; font-size: 12px; margin-top: 16px }
 .export-links a { color: #c5d6e1 }
 .export-links a:hover { color: var(--gold) }
-.loading { flex-wrap: wrap; align-content: center; padding: 24px; text-align: center }
-.loading a { position: absolute; bottom: 7%; font-size: 13px }
-@media (max-width: 805px) {
-  .identity { gap: 10px }
-  .identity h1 { font-size: 21px }
-  .back-games { width: 32px; height: 34px }
-  #view-tools { gap: 5px }
-  #view-tools button { padding-inline: 9px }
-}
-@media (max-width: 650px) {
-  #full, #view-tools button:not(#reset) svg { display: none }
-  #view-tools button { font-size: 12px; padding-inline: 8px }
-}
-@media (max-width: 495px) {
-  .identity { gap: 6px }
-  .identity h1 { display: none }
-  #phase { display: none }
-  #view-tools { left: 54px; justify-content: flex-end }
-  #view-tools button { padding-inline: clamp(5px, 2vw, 10px) }
-  #effect-status { top: 59px }
-  .files { gap: 0 }
-  .files button { gap: 4px; font-size: 11.5px; padding-inline: 5px }
+
+#export-title { font-size: 26px }
+
+@media (max-width: 745px) and (orientation: portrait) {
   #export-dialog { padding: 18px }
-  .level { gap: 6px; padding: 11px 7px }
-  .level small { font-size: 10.5px }
-  #export-dialog h2 { font-size: 23px }
+  #export-title { font-size: 21px }
+  #export-form fieldset { gap: 6px }
+  .level { padding: 10px 7px; gap: 6px }
 }
+
 @media (max-width: 359px) {
-  #view-tools { left: 48px; gap: 3px }
-  #view-tools button { font-size: 11px; padding-inline: 4px }
-  .files svg { display: none }
   #export-form fieldset { gap: 5px }
   .level small { font-size: 10px }
   .level { padding-inline: 4px; gap: 4px }

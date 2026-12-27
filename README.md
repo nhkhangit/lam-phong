@@ -9,7 +9,7 @@ Tùy chỉnh một nhân vật tiên hiệp ngay trên trình duyệt, thử võ
 ## Tạo nhân vật của bạn
 
 1. Vào **Chỉnh mặt**, chọn Vân Thanh, Trường An, Hàn Uyên hoặc Dạ Phong. Kéo 31 thanh chỉnh hình dáng, chọn màu da, tóc và mắt. Bật **Nắn mặt** để kéo trực tiếp trên mô hình.
-2. Bấm **Áp dụng** để về toàn thân. Vào **Trang bị** để đổi màu áo, gỡ từng bên giáp, chọn kiếm và pháp luân. Thử các bài võ ở thanh dưới.
+2. Bấm **Áp dụng** để về toàn thân. Vào **Trang bị** để chọn Bạch Vũ hoặc Huyền Kim, tháo từng bên giáp, chọn kiếm và pháp luân. Thử các bài võ ở thanh dưới và bật **Bộ xương** để xem các khớp chuyển động.
 3. Chọn **Xuất GLB**. Chọn độ chi tiết, chuyển động và việc kèm kiếm. Nhấn **Tải GLB**. Khi xuất từ bảng chỉnh mặt, tệp dùng cả thay đổi đang thử và trang bị ở màn hình toàn thân.
 
 **Xuất JSON** lưu thông số gương mặt để chỉnh tiếp trong trình duyệt hoặc Blender. Mẫu riêng được lưu trong trình duyệt hiện tại. Việc nhập và tạo tệp diễn ra trên máy của bạn.
@@ -62,6 +62,8 @@ npm run check
 Lệnh `mesh` tạo lại `game.bin` từ `studio.bin` bằng meshoptimizer, giữ trọng số và các đỉnh điều khiển gương mặt. Lệnh `check` chạy trình duyệt trên máy, xuất hai tệp GLB và kiểm tra bằng Khronos glTF Validator.
 
 ## Tài nguyên
+
+Tranh nền Vân Đỉnh được tạo bằng ImageGen. Ảnh mẫu khuôn mặt, trang bị và bóng các tư thế được dựng từ chính mô hình Lâm Phong.
 
 Lưới nền hm08, dữ liệu hình thể, mắt, da, khớp và trọng số dựa trên tài nguyên hệ thống MakeHuman phát hành theo CC0. [Nguồn dữ liệu MakeHuman](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data) · [Ghi chú trong lưới nền](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj)
 

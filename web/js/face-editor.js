@@ -283,6 +283,7 @@
     function open() {
       if (state.editing) return
       showGear(false)
+      find('#notice').hidden = true
       previous = { clip: state.clip, time: state.time, running: state.running, face: state.face,
         displayBones: state.displayBones, gear: state.gear }
       draft = previous.face

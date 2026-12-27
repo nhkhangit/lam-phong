@@ -38,6 +38,10 @@
     const fullscreen = find('#full')
     const motions = all('[data-motion]')
     const list = find('#show-gear')
+    const shortcuts = find('#shortcuts')
+    const faceButton = find('#edit-face')
+    const closeGear = find('#hide-gear')
+    const duration = find('#duration')
     const effect = find('#effects')
     const rig = find('#bones')
     const special = find('#signature')
@@ -54,8 +58,20 @@
 
     function toggleGear(open) {
       if (open === !settings.hidden) return
+      // Giữ lối vào trình chỉnh mặt khi bảng trang bị thay thế hai ảnh lối tắt.
+      const restoreFocus = settings.contains(document.activeElement)
+      document.body.classList.toggle('choosing', open)
       settings.hidden = !open
+      shortcuts.hidden = open
       list.setAttribute('aria-expanded', String(open))
+      if (open) {
+        find('#notice').hidden = true
+        closeGear.before(faceButton)
+        closeGear.focus({ preventScroll: true })
+      } else {
+        shortcuts.prepend(faceButton)
+        if (restoreFocus) list.focus({ preventScroll: true })
+      }
       lens.frame()
     }
     function equipment() {
@@ -87,6 +103,7 @@
       state.duration = length() / model.fps
       lastFrame = -1
       timeline.max = String(length())
+      duration.textContent = ' / ' + timeline.max
       const key = signature[index]
       special.hidden = effect.hidden = !key
       find('.scrub').hidden = index === 5
@@ -156,7 +173,7 @@
       app.invalidate()
     })
     list.addEventListener('click', () => toggleGear(settings.hidden))
-    find('#hide-gear').addEventListener('click', () => toggleGear(false))
+    closeGear.addEventListener('click', () => toggleGear(false))
     for (const button of motions) button.addEventListener('click', () => choose(Number(button.dataset.motion)))
     player.addEventListener('click', () => play(!state.running))
     find('#back').addEventListener('click', () => step(-1))
@@ -207,7 +224,7 @@
       else if (key === ' ') play(!state.running)
       else if (key === 'r') lens.frame(true)
       else if (key === 'f' && !fullscreen.hidden) fullscreen.click()
-      else if (key === 'c') find('#edit-face').click()
+      else if (key === 'c') faceButton.click()
       else if (key === 'b') rig.click()
       else if (key === 'v') effect.click()
       else if (key === 'g') list.click()
