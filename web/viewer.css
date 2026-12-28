@@ -112,6 +112,23 @@ h2 { font: 600 30px/1.18 var(--serif); color: #fff3d9; letter-spacing: -.52px }
 .identity h1 { font: 600 38px/1.04 var(--serif); letter-spacing: -1.15px; color: #fff5da }
 #phase { display: flex; align-items: center; gap: 9px; color: #ffe2ac; font-size: 13px; font-weight: 550; letter-spacing: .035em; margin: 3px 0 0 3px }
 #phase::before { content: ''; width: 6px; height: 6px; background: var(--gold); transform: rotate(45deg); box-shadow: 0 1px 4px #45260b }
+#characters {
+  display: flex; flex-direction: column; align-items: center; gap: 20px; position: absolute;
+  left: var(--gap); top: 46%; transform: translateY(-50%);
+}
+#characters a {
+  display: flex; flex-direction: column; align-items: center; gap: 7px; text-decoration: none;
+  font: 600 16px/1.2 var(--serif); color: #ddebeb; text-shadow: 0 1px 5px #03111e, 0 0 12px #071a22;
+}
+#characters img {
+  display: block; width: 72px; height: 72px; border-radius: 50%; object-fit: cover; object-position: center 45%;
+  border: 2px solid #132932; outline: 1px solid #d5e1da94; box-shadow: 0 4px 18px #07192473;
+}
+#characters a[aria-current], #characters a:hover { color: var(--gold) }
+#characters a[aria-current] img, #characters a:hover img {
+  outline: 2px solid var(--gold); box-shadow: 0 0 0 5px #e2be762e, 0 4px 16px #04121c88;
+}
+.choosing #characters { display: none }
 #view-tools { display: flex; align-items: center; gap: 10px; position: absolute; top: calc(var(--header) + 5px); right: var(--gap) }
 #export-model { height: 46px; font-size: 14px; padding: 0 22px; margin-left: 9px }
 #shortcuts {
@@ -150,7 +167,7 @@ h2 { font: 600 30px/1.18 var(--serif); color: #fff3d9; letter-spacing: -.52px }
   position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--safe);
   width: min(742px, calc(100% - 46px)); color: #f1f0e9;
 }
-.motions { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid #afc5bb44 }
+.motions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-bottom: 1px solid #afc5bb44 }
 .motions button {
   display: flex; flex-direction: column; gap: 6px; min-height: 84px; padding: 4px 0 13px;
   border: 0; border-radius: 0; position: relative; color: #d5dfdc; font-size: 13px; font-weight: 510;
@@ -166,6 +183,7 @@ h2 { font: 600 30px/1.18 var(--serif); color: #fff3d9; letter-spacing: -.52px }
 [data-motion="0"] { --pose: url("data/quyen-phap.png") }
 [data-motion="1"] { --pose: url("data/cuoc-phap.png") }
 [data-motion="2"] { --pose: url("data/kiem-phap.png") }
+[data-motion="6"] { --pose: url("data/nhat-chi.png") }
 .motions button[aria-pressed="true"] {
   color: var(--gold); background: linear-gradient(0deg, #f7c8712e, transparent 95%);
   box-shadow: 0 2px var(--gold);
@@ -303,7 +321,18 @@ input[type=range]::-moz-range-thumb { height: 12px; width: 12px; transform: rota
   .motions button::before { width: 54px; height: 35px }
   .scrub { padding-top: 11px }
 }
+@media (max-width: 850px), (max-height: 640px) {
+  #characters { gap: 14px }
+  #characters a { font-size: 14px }
+  #characters img { width: 56px; height: 56px }
+}
 @media (max-width: 650px) and (orientation: portrait) {
+  #characters { top: calc(var(--header) + 53px); transform: none }
+  #characters a { flex-direction: row; background: #0c2530ee; padding-right: 12px; border-radius: 20px; font-size: 15px }
+  #characters a[aria-current] { display: none }
+  #characters img { width: 32px; height: 32px }
+  #characters a::after { content: '⇄'; color: var(--gold); font: 15px/1 Inter }
+  .motions .suffix { display: none }
   :root { --gap: max(13px, env(safe-area-inset-left), env(safe-area-inset-right)) }
   #full { display: none }
   .identity h1 { font-size: 25px }
@@ -314,7 +343,7 @@ input[type=range]::-moz-range-thumb { height: 12px; width: 12px; transform: rota
   #shortcuts span { position: static; flex: 1; text-align: left; background: none; font: 590 13px/1.2 Inter, sans-serif; padding: 0 }
   #shortcuts button::after { content: '›'; position: static; background: none; font: 19px Inter; color: var(--gold); margin-right: 10px }
   .motions button { min-height: 65px; gap: 4px; font-size: 10.5px; letter-spacing: -.22px; padding-bottom: 9px }
-  .motions button::before { width: 46px; height: 34px }
+  .motions button::before { width: min(46px, 11vw); height: 34px }
   #player { width: calc(100% - 20px) }
   .scrub { gap: 1px }
   .scrub button { width: 30px }
@@ -395,6 +424,12 @@ input[type=range]::-moz-range-thumb { height: 12px; width: 12px; transform: rota
   #gear .gear-row { gap: 3px }
   .gear-row label { font-size: 12px; gap: 5px }
   .gear-row button { padding-inline: 5px }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  #characters { top: 49% }
+  #characters a[aria-current] { display: none }
+  #characters img { width: 45px; height: 45px }
+  .motions .suffix { display: none }
 }
 @media (max-height: 365px) and (orientation: landscape), (max-width: 630px) and (orientation: landscape) {
   .motions button { min-height: 31px }

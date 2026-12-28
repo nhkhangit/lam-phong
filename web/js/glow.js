@@ -66,10 +66,20 @@
         dir = turn*dir;
       }
       float portrait = 1. - smoothstep(.48,1.48, scale / stepUV.y);
-      return 1. - min(.54, occlusion*.123) * (1. - .42*portrait);
+      return 1. - min(.54, occlusion*.123) * (1. - .58*portrait);
     }
     void main() {
-      vec3 base = texture2D(source,st).rgb;
+      // Resolve fine silhouettes in a compact neighbourhood. A perceptual
+      // average prevents a bright sky from washing out individual dark hairs.
+      vec2 d = stepUV * vec2(.69, .32);
+      vec2 e = vec2(-d.y, d.x);
+      vec3 center = texture2D(source, st).rgb;
+      vec3 points = sqrt(max(vec3(0.), texture2D(source, st+d).rgb))
+                  + sqrt(max(vec3(0.), texture2D(source, st-d).rgb))
+                  + sqrt(max(vec3(0.), texture2D(source, st+e).rgb))
+                  + sqrt(max(vec3(0.), texture2D(source, st-e).rgb));
+      vec3 filtered = mix(sqrt(max(vec3(0.),center)), .25*points, .75);
+      vec3 base = filtered * filtered;
       vec3 a = texture2D(nearGlow,st).rgb;
       vec3 b = texture2D(farGlow,st).rgb;
       float z = metres(st);
@@ -127,7 +137,12 @@
       run(soften, input, x, 1.23 / x.width, 0)
       run(soften, x, y, 0, 1.23 / y.height)
     }
-    return (world, lens) => {
+    return (world, lens, reduced) => {
+      const frameSamples = reduced ? 0 : multisample
+      if (frame.samples !== frameSamples) {
+        frame.dispose()
+        frame.samples = frameSamples
+      }
       renderer.getDrawingBufferSize(size)
       if (size.x !== frame.width || size.y !== frame.height) {
         frame.setSize(size.x, size.y)

@@ -46,10 +46,30 @@ async function downloadGLB(page) {
   assert.ok(doc.meshes.length > 10 && doc.images.length === 2)
   assert.ok(doc.images.every(item => item.bufferView !== undefined && !item.uri))
   assert.ok(doc.meshes.every(m => m.primitives.every(p => 'WEIGHTS_0' in p.attributes)))
+
+  // Blender discards collapsed faces that the glTF validator permits.
+  const binary = 28 + bytes.readUInt32LE(12)
+  for (const mesh of doc.meshes) {
+    for (const primitive of mesh.primitives) {
+      const accessor = doc.accessors[primitive.indices]
+      const view = doc.bufferViews[accessor.bufferView]
+      const offset = binary + (view.byteOffset || 0) + (accessor.byteOffset || 0)
+      const Index = accessor.componentType === 5123 ? Uint16Array : Uint32Array
+      const ids = new Index(bytes.buffer, bytes.byteOffset + offset, accessor.count)
+      for (let i = 0; i < ids.length; i += 3) {
+        const a = ids[i], b = ids[i + 1], c = ids[i + 2]
+        if (a === b || a === c || b === c) assert.fail(mesh.name + ' has a collapsed triangle')
+      }
+    }
+  }
   return doc
 }
 
-test('Draft face, independent armor, sword and animation selection survive GLB export', { timeout: 420000 }, async t => {
+test('Lâm Phong • portrait, armor, sword and casting variants', { timeout: 660000 }, t => checkExport(t, false))
+test('Vân Ly • portrait, armor, embroidery and scale', { timeout: 660000 }, t => checkExport(t, true))
+
+async function checkExport(t, female) {
+  const name = female ? 'Vân Ly' : 'Lâm Phong'
   const server = localSite()
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   t.after(() => server.close())
@@ -57,7 +77,12 @@ test('Draft face, independent armor, sword and animation selection survive GLB e
     executablePath: [process.env.CHROME_PATH, chromium.executablePath(), '/usr/bin/google-chrome',
       '/usr/bin/chromium'].find(p => p && existsSync(p)),
     headless: true,
-    args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage']
+    args: [
+      '--ignore-gpu-blocklist', '--disable-dev-shm-usage',
+      ...(process.platform === 'linux' && process.env.DISPLAY
+        ? ['--enable-gpu', '--use-gl=angle', '--use-angle=gl', '--ozone-platform=x11']
+        : ['--enable-unsafe-swiftshader'])
+    ]
   })
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 390, height: 780 } })
@@ -68,8 +93,10 @@ test('Draft face, independent armor, sword and animation selection survive GLB e
     if (req.url().endsWith('.bin')) packs.push(path.basename(req.url()))
   })
   page.setDefaultTimeout(100000)
-  await page.goto('http://127.0.0.1:' + server.address().port)
+  await page.goto('http://127.0.0.1:' + server.address().port + (female ? '/?nhan-vat=van-ly' : '/'))
   await page.waitForSelector('#loading[hidden]', { state: 'attached' })
+  assert.equal(await page.locator('.identity h1').textContent(), name)
+  assert.equal(await page.locator('[data-motion]').count(), female ? 6 : 7)
   await page.click('[data-motion="5"]')
   await page.click('#show-gear')
   await page.click('[data-color="night"]')
@@ -84,20 +111,43 @@ test('Draft face, independent armor, sword and animation selection survive GLB e
   assert.ok(names.some(name => /Giáp vai.+R$/.test(name)))
   assert.ok(!names.some(name => /Giáp vai.+L$/.test(name)))
   assert.ok(names.some(name => name.startsWith('Kiếm')))
-  assert.equal(full.animations.length, 6)
-  assert.equal(full.meshes.filter(mesh => mesh.weights).length, 17)
-  const hairMesh = full.meshes.find(mesh => mesh.name === 'Tóc • Huyền Vân')
-  assert.deepEqual(hairMesh.extras.targetNames, ['Gió nhẹ', 'Ngự phong', 'Làn gió'])
-  const robe = full.meshes.find(mesh => mesh.name === 'Tà áo • Phù Vân')
+  assert.equal(full.scenes[0].name, name)
+  assert.equal(full.skins[0].name, name)
+  assert.equal(full.animations.length, female ? 6 : 7)
+  assert.equal(full.meshes.filter(mesh => mesh.weights).length, female ? 13 : 35)
+  const body = full.meshes.find(m => m.name === 'Cơ thể • ' + name)
+  const top = Math.max(...body.primitives.map(p => full.accessors[p.attributes.POSITION].max[1]))
+  // The clothed mesh omits the feet inside the boots. Its crown is measured
+  // from the floor, including the soles, in the standing bind pose.
+  const crown = female ? 1.771 : 1.933
+  assert.ok(Math.abs(top - crown) < .004, 'crown height in metres including footwear')
+  assert.equal(names.some(s => s.startsWith('Hoa tai')), female)
+  assert.equal(names.some(s => s.startsWith('Găng')), !female)
+  const locks = full.meshes.find(m => m.name === (female ? 'Tóc • Dải mây' : 'Tóc • Huyền Vân'))
+  assert.deepEqual(locks.extras.targetNames, female ? ['Ngự phong', 'Làn gió', 'Võ thế'] :
+    ['Gió nhẹ', 'Ngự phong', 'Làn gió', 'Kiếm chỉ'])
+  const robe = full.meshes.find(m => m.name.startsWith('Tà áo •'))
   assert.ok(robe.extras.targetNames.includes('Đá cao'))
-  assert.equal(robe.weights.length, 6)
+  assert.equal(robe.weights.length, female ? 6 : 9)
+  if (female) {
+    const lotus = full.meshes.find(m => m.name === 'Thêu • Liên Trì')
+    assert.ok(lotus.extras.targetNames.includes('Lướt trái'))
+  } else {
+    const cast = full.animations[6]
+    assert.ok(cast.name.includes('Nhất Chỉ Phá Không'))
+    assert.ok(Math.abs(full.accessors[cast.samplers[0].input].max[0] - 3.7) < .00001)
+    const guard = full.meshes.find(m => m.name === 'Giáp vai • Hạc Dực.R')
+    assert.equal(guard.weights.at(-1), 1)
+    assert.equal(guard.extras.targetNames.at(-1), 'Thu gọn')
+  }
   const hair = full.materials.find(m => m.name === 'hair').pbrMetallicRoughness
-  assert.ok(hair.baseColorFactor[0] > .1, 'Hàn Uyên has silver hair')
+  assert.ok(hair.baseColorFactor[0] > .1, 'silver preset')
   await page.selectOption('#animation-set', 'rig')
   await page.uncheck('#include-sword')
   const rig = await downloadGLB(page)
   assert.equal(rig.animations, undefined)
-  assert.equal(rig.meshes.length, full.meshes.length - 2)
+  assert.equal(rig.meshes.length, full.meshes.length - (female ? 2 : 5))
+  assert.ok(rig.meshes.every(m => !m.name.includes('Hạc Dực.R')))
   assert.ok(rig.meshes.every(m => !m.name.startsWith('Kiếm')))
   assert.deepEqual(packs, ['game.bin'])
 
@@ -109,6 +159,6 @@ test('Draft face, independent armor, sword and animation selection survive GLB e
   const triangles = doc => doc.meshes.flatMap(m => m.primitives)
     .reduce((sum, p) => sum + doc.accessors[p.indices].count / 3, 0)
   assert.ok(triangles(studio) > triangles(rig))
-  assert.deepEqual(packs.sort(), ['game.bin', 'studio-body.bin', 'studio-gear.bin'])
+  assert.deepEqual(packs.sort(), ['game.bin', 'studio-body.bin', 'studio-gear.bin', 'studio-hair.bin'])
   assert.deepEqual(errors, [])
-})
+}

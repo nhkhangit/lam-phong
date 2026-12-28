@@ -13,45 +13,29 @@
     renderer.shadowMap.type = T.PCFSoftShadowMap
     const world = app.makeWorld(renderer)
     const message = loading.querySelector('output')
-    const model = await app.readModel('game', percent => {
+    const model = await app.readModel(['game.bin'], percent => {
       message.textContent = percent === 100 ? 'Đang dựng cảnh…' : 'Đang tải nhân vật · ' + percent + '%'
     })
     const character = app.makeCharacter(model, world.scene)
     const effectStatus = document.getElementById('effect-status')
-    let effects
-    let pending = false
-    let failed = false
-    function showEffects(state) {
-      if (effects) return effects(state)
-      const needed = state.displayEffects && state.clip < 3
-      effectStatus.hidden = !needed
-      if (!needed) failed = false
-      if (pending || failed || !needed) return
-      pending = true
-      effectStatus.textContent = 'Đang tải hiệu ứng…'
-      app.makeEffects(character.root).then(display => {
-        effects = display
-        effectStatus.hidden = true
-        app.invalidate()
-      }).catch(error => {
-        console.error(error)
-        pending = false
-        failed = true
-        effectStatus.textContent = 'Bật lại hiệu ứng để tải lại'
-      })
-    }
+    const showEffects = app.makeEffects(character.root, effectStatus)
     const render = app.makeGlow(renderer)
-    const lens = app.makeCamera(canvas, document.getElementById('player'))
+    const lens = app.makeCamera(canvas, document.getElementById('player'), model.clips)
 
     let wasPlaying = state.running
     let viewport = ''
+    let reduceWork = false
+    let slowFrames = 0
     function resolution() {
       // Lấy mẫu dày hơn khi dừng để thấy rõ lọn tóc, đường thêu và vảy rồng.
       wasPlaying = state.running
       const detailed = !state.running
       const width = Math.max(1, canvas.clientWidth)
       const height = Math.max(1, canvas.clientHeight)
-      const budget = width < 760 ? (detailed ? 1650000 : 820000) : (detailed ? 3700000 : 2280000)
+      const mobile = width < 760
+      let budget = mobile ? 820000 : 2280000
+      if (reduceWork) budget = 660000
+      if (detailed) budget = mobile ? 1650000 : 3700000
       const target = detailed ? Math.max(2, window.devicePixelRatio) : window.devicePixelRatio
       const ratio = Math.min(target, detailed ? 2.5 : 1.65, Math.sqrt(budget / (width * height)))
       const dimensions = [width, height, ratio].join('/')
@@ -79,6 +63,14 @@
       const delta = last && loading.hidden ? Math.min((now - last) * 0.001, 0.25) : 0
       last = now
       if (state.running && !state.scrubbing) {
+        // Count sustained misses of the playback budget. Ignore startup and tab switches.
+        if (!reduceWork && delta > 0 && delta < .25 && wasPlaying) {
+          slowFrames = Math.max(0, slowFrames + (delta > .042 ? 1 : -1))
+          if (slowFrames >= 10) {
+            reduceWork = true
+            needsResize = true
+          }
+        }
         state.time = (state.time + delta * state.speed) % state.duration
         app.invalidate()
       }
@@ -91,10 +83,10 @@
       if (!state.invalidated) return
       state.invalidated = false
       character.applyPose(state)
-      showEffects(state)
+      showEffects(state, app.phaseAt(model.clips[state.clip], state))
       world.shadow(character.anchors)
       showTime()
-      render(world.scene, lens.camera)
+      render(world.scene, lens.camera, reduceWork && state.running)
       if (!loading.hidden) loading.hidden = true
     }
     canvas.addEventListener('webglcontextlost', event => {

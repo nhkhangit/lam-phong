@@ -14,11 +14,13 @@
      [109,'Xoay về vỏ'],[120,'Đón mũi kiếm'],[130,'Tra kiếm'],[144,'Về thế']],
     [[1,'Dáng đứng'],[26,'Đảo mắt'],[64,'Chuyển trụ'],[121,'Về thế']],
     [[1,'Kết ấn'],[35,'Ngự phong'],[75,'Chuyển hướng'],[122,'Hạ mình']],
-    [[1,'191 cm · 8,3 đầu']]
+    [],
+    [[1,'Thủ chỉ'],[11,'Tụ khí'],[24,'Kim quang'],[42,'Kiếm hiện'],[58,'Nén lực'],
+     [65,'Phá Không'],[71,'Dư chấn'],[83,'Thu khí'],[111,'Định thế']]
   ]
   const signature = [
     { name: 'Long Quyền', frame: 124 }, { name: 'Phong Cước', frame: 68 },
-    { name: 'Trảm Nguyệt', frame: 63 }
+    { name: 'Trảm Nguyệt', frame: 63 }, null, null, null, { name: 'Phá Không', frame: 65 }
   ]
   function icon(button, symbol, title, key) {
     const glyph = document.createElement('i')
@@ -51,7 +53,13 @@
     const groups = all('[data-group]')
     const armor = all('[data-piece]')
     const colors = all('[data-color]')
-    const length = () => model.clips[state.clip].frames - 1
+    const { height_mm: height, head_mm: head } = model.measurements
+    const heads = (height / head).toLocaleString('vi-VN', { maximumFractionDigits: 2 })
+    moves[5] = [[1, height / 10 + ' cm · ' + heads + ' đầu']]
+    const length = () => {
+      const clip = model.clips[state.clip]
+      return clip.cast ? clip.frames : clip.frames - 1
+    }
     const frame = () => Math.min(length(), 1 + Math.floor(state.time * model.fps + 1e-6))
     let lastFrame = -1
     let swordEquipped = false
@@ -80,6 +88,12 @@
         const slot = input.dataset.group
         input.checked = state.gear[slot]
         input.disabled = slot === 'weapon' && state.clip === 2
+        if (slot === 'braid') {
+          const left = state.clip !== 6 || app.profile.id === 'van-ly'
+          input.disabled = !state.sides.bracers[left ? 'L' : 'R']
+          input.checked = !input.disabled && state.gear.braid
+          input.parentElement.title = left ? 'Đi cùng giáp tay trái' : 'Đi cùng giáp tay phải'
+        }
         if (slot === 'weapon') input.parentElement.title = input.disabled ? 'Kiếm được trang bị trong Kiếm pháp.' : ''
       }
       for (const btn of armor) {
@@ -220,7 +234,7 @@
       if (key === 'tab') { tabFocus = true; return }
       if (key === ' ' && tabFocus && event.target.matches('button,input[type=checkbox]')) return
       if (key === ' ' && event.repeat) { event.preventDefault(); return }
-      if (/^[1-6]$/.test(key)) choose(Number(key) - 1)
+      if (/^[1-7]$/.test(key) && Number(key) <= model.clips.length) choose(Number(key) - 1)
       else if (key === ' ') play(!state.running)
       else if (key === 'r') lens.frame(true)
       else if (key === 'f' && !fullscreen.hidden) fullscreen.click()

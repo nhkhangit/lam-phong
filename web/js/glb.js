@@ -8,10 +8,12 @@
   const orientation = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -Math.PI / 2)
 
   class Writer {
-    constructor() {
+    constructor({ character, scale }) {
+      // In the viewer both rigs use the same camera coordinates. Export in metres.
+      this.scale = scale
       this.doc = {
-        asset: { version: '2.0', generator: 'Lâm Phong · Geometal Games' },
-        scene: 0, scenes: [{ name: 'Lâm Phong', nodes: [] }],
+        asset: { version: '2.0', generator: character + ' · Geometal Games' },
+        scene: 0, scenes: [{ name: character, nodes: [] }],
         nodes: [], meshes: [], materials: [], textures: [], images: [], skins: [],
         accessors: [], bufferViews: [], buffers: [{ byteLength: 0 }]
       }
@@ -69,7 +71,7 @@
     const transforms = []
     const joints = []
     for (const [i, bone] of bones.entries()) {
-      const p = new T.Vector3().fromArray(bone.p)
+      const p = new T.Vector3().fromArray(bone.p).multiplyScalar(writer.scale)
       const q = new T.Quaternion().fromArray(bone.q).normalize()
       const matrix = new T.Matrix4()
       const node = { name: bone.name }
@@ -92,7 +94,7 @@
       joints.push(id)
     }
     doc.skins.push({
-      name: 'Lâm Phong', skeleton: joints[0], joints,
+      name: doc.scenes[0].name, skeleton: joints[0], joints,
       inverseBindMatrices: writer.accessor(inverse, 'MAT4')
     })
   }
@@ -104,7 +106,7 @@
     out[at + 2] = -source[index + 1] * scale
   }
 
-  function primitive(writer, geometry, rows, indices, material, materialIndex) {
+  function primitive(writer, geometry, rows, indices, material, materialIndex, variant) {
     const count = rows.length
     const source = geometry.attributes
     const p = source.position.array
@@ -125,11 +127,11 @@
       const v = rows[i]
       const j = 3 * v
       const len = Math.hypot(n[j], n[j + 1], n[j + 2])
-      positionAt(position, 3 * i, p, j)
+      positionAt(position, 3 * i, p, j, writer.scale)
       if (len > 0) positionAt(normal, 3 * i, n, j, 1 / len)
       else normal[3 * i + 1] = 1
       for (const { delta, turn, translation, rotation } of motions) {
-        positionAt(delta, 3 * i, translation, j)
+        positionAt(delta, 3 * i, translation, j, writer.scale)
         positionAt(turn, 3 * i, rotation, j)
       }
       for (let k = 0; k < 4; k++) {
@@ -161,6 +163,11 @@
       attributes, material: materialIndex,
       indices: writer.accessor(indices, 'SCALAR', { target: ELEMENT_ARRAY_BUFFER })
     }
+    if (variant !== undefined) {
+      // glTF does not animate skinned node visibility. Collapse the unused rigid
+      // piece (or each identically weighted cord ring) before applying the skin.
+      motions.push({ delta: position.map(value => -value), turn: new Float32Array(position.length) })
+    }
     if (motions.length) {
       result.targets = motions.map(({ delta, turn }) => ({
         POSITION: attr(delta, 'VEC3', { bounds: true }),
@@ -170,7 +177,8 @@
     return result
   }
 
-  function addPart(writer, { geometry, slots, info }, materials, tracks) {
+  function addPart(writer, { geometry, slots, info }, materials, tracks, mode) {
+    const variant = mode === 'all' ? info.cast : undefined
     const { doc } = writer
     const mesh = { name: info.name, primitives: [] }
     const original = geometry.index.array
@@ -191,21 +199,23 @@
       }
       for (const row of rows) mapping[row] = -1
       const indices = rows.length < 65536 ? new Uint16Array(local) : local
-      mesh.primitives.push(primitive(writer, geometry, rows, indices, material, materials.get(material)))
+      mesh.primitives.push(primitive(writer, geometry, rows, indices, material, materials.get(material), variant))
     }
     const node = { name: info.name, mesh: doc.meshes.push(mesh) - 1, skin: 0 }
     const id = doc.nodes.push(node) - 1
     doc.scenes[0].nodes.push(id)
-    if (info.motions?.length) {
-      const names = info.motions.map(motion => motion.track)
-      mesh.weights = names.map(() => 0)
+    if (info.motions?.length || variant !== undefined) {
+      const names = (info.motions || []).map(motion => motion.track)
+      if (variant !== undefined) names.push('Thu gọn')
+      mesh.weights = names.map(name => Number(name === 'Thu gọn' && variant))
       mesh.extras = { targetNames: names }
-      tracks.push({ node: id, names })
+      tracks.push({ node: id, names, variant })
     }
   }
 
   function animation(writer, model, clip, tracks) {
-    const count = clip.frames
+    // The finishing gesture holds its last sample for one frame, then ends at 3.7 s.
+    const count = clip.frames + (clip.cast ? 1 : 0)
     const times = Float32Array.from({ length: count }, (_, i) => i / model.fps)
     const input = writer.accessor(times, 'SCALAR', { bounds: true })
     const channels = []
@@ -223,8 +233,8 @@
       const positions = new Float32Array(3 * count)
       const rotations = new Float32Array(4 * count)
       for (let frame = 0; frame < count; frame++) {
-        const index = frame * stride + i * 7
-        p.fromArray(clip.values, index)
+        const index = Math.min(frame, clip.frames - 1) * stride + i * 7
+        p.fromArray(clip.values, index).multiplyScalar(writer.scale)
         q.fromArray(clip.values, index + 3).normalize()
         if (bone.parent < 0) {
           p.applyQuaternion(orientation)
@@ -239,11 +249,15 @@
       channel(joint, 'translation', positions, 'VEC3')
       channel(joint, 'rotation', rotations, 'VEC4')
     }
-    for (const { node, names } of tracks) {
+    for (const { node, names, variant } of tracks) {
+      const folded = variant !== undefined && variant !== !!clip.cast
       const values = new Float32Array(count * names.length)
       names.forEach((name, index) => {
+        if (folded && name !== 'Thu gọn') return
         const samples = clip.tracks[name]
-        for (let i = 0; i < count; i++) values[i * names.length + index] = samples[i]
+        for (let i = 0; i < count; i++) {
+          values[i * names.length + index] = name === 'Thu gọn' ? Number(folded) : samples[Math.min(i, clip.frames - 1)]
+        }
       })
       channel(node, 'weights', values, 'SCALAR')
     }
@@ -251,15 +265,15 @@
   }
 
   app.toGLB = async (model, state, mode, signal, report) => {
-    const writer = new Writer()
-    const parts = model.parts.filter(({ info }) => app.hasPart(state, info))
+    const writer = new Writer(model)
+    const parts = model.parts.filter(({ info }) => app.hasPart(state, info, mode))
     const tracks = []
     const materials = await app.glbMaterials(writer, parts, signal)
     rig(writer, model.bones)
     for (const [i, part] of parts.entries()) {
       signal.throwIfAborted()
       if (i % 4 === 0) await report('Đang ghép lưới · ' + (i + 1) + '/' + parts.length)
-      addPart(writer, part, materials, tracks)
+      addPart(writer, part, materials, tracks, mode)
     }
     if (mode !== 'rig') {
       await report('Đang ghi chuyển động…')

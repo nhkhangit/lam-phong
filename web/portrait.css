@@ -199,10 +199,10 @@
   #sections { margin: 3px 0 9px }
   #sections button { min-height: 35px }
   .portraits { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px }
-  .preset { aspect-ratio: .72; max-height: clamp(78px, calc(var(--bottom-sheet) - 182px), 144px) }
+  .preset { aspect-ratio: .72; width: 100%; max-height: clamp(70px, calc(var(--bottom-sheet) - 252px), 140px) }
   .preset span { font-size: 10.5px; padding-bottom: 5px }
   .preset[aria-pressed=true]::after { width: 7px; height: 7px; top: 6px; right: 6px }
-  .face-hint { font-size: 11px; max-width: none; margin-top: 9px }
+  .face-hint { font-size: 11px; max-width: none; margin-top: 5px }
   .actions button { min-height: 37px }
   .files { margin-bottom: 4px }
   #save-look { margin-top: 9px; min-height: 33px }

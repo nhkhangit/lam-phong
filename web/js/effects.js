@@ -50,7 +50,9 @@
 
   function spell(header, info, parent) {
     const positions = header.read(info.points)
-    const lights = header.read(info.light)
+    const lights = info.light && header.read(info.light)
+    const opacity = info.opacity && header.read(info.opacity)
+    const power = opacity && lights && header.read(info.power)
     const geometry = new T.BufferGeometry()
     const coords = new T.BufferAttribute(new Float32Array(info.count * 3), 3)
     coords.setUsage(T.DynamicDrawUsage)
@@ -78,7 +80,7 @@
       const current = Math.floor(f)
       const t = f - current
       const a = current * coords.array.length
-      const b = a + coords.array.length
+      const b = Math.min(a + coords.array.length, positions.length - coords.array.length)
       const step = info.step
       const lo = info.lo
       for (let j = 0; j < coords.array.length; j++) {
@@ -87,36 +89,62 @@
       }
       coords.needsUpdate = true
       if (info.solid) geometry.computeVertexNormals()
+      const next = Math.min(current + 1, end - start)
+      intensity.value = opacity ? T.MathUtils.lerp(opacity[current], opacity[next], t) :
+        ramp(frame, start, full) * (1 - ramp(frame, hold, end))
+      if (!lights) return
       for (let axis = 0; axis < 3; axis++) {
-        const k = current * 3 + axis
-        lamp.position.setComponent(axis, lights[k] + t * (lights[k + 3] - lights[k]))
+        lamp.position.setComponent(axis, T.MathUtils.lerp(lights[current * 3 + axis], lights[next * 3 + axis], t))
       }
-      intensity.value = ramp(frame, start, full) * (1 - ramp(frame, hold, end))
-      lamp.intensity = info.power * intensity.value
+      lamp.intensity = power ? T.MathUtils.lerp(power[current], power[next], t) : info.power * intensity.value
     }
 
-    return { mesh, sample, clip: info.clip, start, end }
+    return { mesh, sample, clip: info.clip, start, end, lights }
   }
 
-  app.makeEffects = async root => {
-    const header = await app.unpack('moves.bin')
-    const effects = new T.Group()
-    effects.name = 'Chiêu thức • Thanh Vân'
-    root.add(effects)
-    const items = header.effects.map(info => spell(header, info, effects))
+  app.makeEffects = (root, status) => {
+    const group = new T.Group()
+    group.name = 'Chiêu thức • Thanh Vân'
+    root.add(group)
+    const items = []
+    const packs = new Map()
     const lamps = [0, 1].map(() => {
       const light = new T.PointLight(0x64ffdb, 0, 1.6, 2)
-      effects.add(light)
+      group.add(light)
       return light
     })
-    // Mọi khung đều xác định trực tiếp từ thời gian. Tua ngược cũng cho đúng vệt cũ.
-    return function display(state) {
-      const frame = 1 + state.time * header.fps
+
+    async function load(file) {
+      packs.set(file, 'loading')
+      try {
+        const header = await app.unpack(file)
+        items.push(...header.effects.map(info => spell(header, info, group)))
+        packs.set(file, 'ready')
+      } catch (error) {
+        console.error(error)
+        packs.set(file, 'failed')
+      }
+      app.invalidate()
+    }
+
+    return function display(state, frame) {
+      const cast = state.clip === 6
+      const file = cast ? 'nhat-chi.bin' : 'moves.bin'
+      const needed = state.displayEffects && (cast || state.clip < 3)
+      if (!state.displayEffects && packs.get(file) === 'failed') packs.delete(file)
+      if (needed && !packs.has(file)) load(file)
+      status.hidden = !needed || packs.get(file) === 'ready'
+      if (!status.hidden) {
+        const message = packs.get(file) === 'failed' ? 'Bật lại hiệu ứng để tải lại' : 'Đang tải hiệu ứng…'
+        if (status.textContent !== message) status.textContent = message
+      }
       let used = 0
       for (const item of items) {
-        item.mesh.visible = state.displayEffects && item.clip === state.clip &&
-                            frame > item.start && frame < item.end
-        if (item.mesh.visible) item.sample(frame, lamps[used++])
+        item.mesh.visible = needed && item.clip === state.clip && frame >= item.start && frame <= item.end
+        if (!item.mesh.visible) continue
+        const lamp = item.lights ? lamps[used++] : null
+        if (lamp) lamp.color.setHex(cast ? 0xffb948 : 0x64ffdb)
+        item.sample(frame, lamp)
       }
       for (let i = used; i < lamps.length; i++) lamps[i].intensity = 0
     }

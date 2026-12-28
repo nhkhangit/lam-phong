@@ -238,7 +238,7 @@
       const item = create('button', find('.portraits'), 'preset')
       const image = create('img', item)
       image.alt = ''
-      image.src = 'data/mau-' + i + '.webp'
+      image.src = 'data/' + app.profile.folder + 'mau-' + i + '.webp'
       create('span', item, '', look.label)
       samples.set(item, look)
       item.addEventListener('click', () => commit(look.values))

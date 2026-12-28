@@ -1,15 +1,20 @@
 // Derive the game LOD from the studio mesh. Keep the exact vertex samples used by
 // the sliders, bone weights and wind, including split vertices on texture seams.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { MeshoptSimplifier as simplify } from 'meshoptimizer'
 
-const data = new URL('../web/data/', import.meta.url)
-const input = Buffer.concat(['studio-body.bin', 'studio-gear.bin'].map(file =>
-  gunzipSync(readFileSync(new URL(file, data)))
-))
+const character = process.argv[2] || 'lam-phong'
+if (!['lam-phong', 'van-ly'].includes(character)) throw new Error('Choose lam-phong or van-ly')
+const data = new URL('../web/data/' + (character === 'van-ly' ? 'van-ly/' : ''), import.meta.url)
+const studioFiles = ['studio-body.bin', 'studio-gear.bin']
+if (existsSync(new URL('studio-hair.bin', data))) studioFiles.splice(1, 0, 'studio-hair.bin')
+const files = studioFiles.map(file => readFileSync(new URL(file, data)))
+const input = Buffer.concat(files.map(file => gunzipSync(file)))
 const headerSize = input.readUInt32LE()
 const header = JSON.parse(input.toString('utf8', 4, 4 + headerSize))
+header.studioFiles = studioFiles
+header.studioBytes = files.reduce((total, file) => total + file.byteLength, 0)
 const types = { B: Uint8Array, H: Uint16Array, I: Uint32Array, h: Int16Array, f: Float32Array }
 const chunks = []
 let size = 0
@@ -57,18 +62,61 @@ function remapOffsets(indices, deltas, kept) {
 }
 
 function budget(material, part) {
-  if (material === 'skin') return 42500
+  if (material === 'skin') return 49000
+  if (part.name.startsWith('Hoa tai')) return 1100
   if (material === 'satinInk') return 1700
   if (material === 'mouth' || material === 'catchlight') return 1100
   if (part.name.startsWith('Phát quan')) return 1600
   if (part.name.startsWith('Giao lĩnh')) return 2200
-  if (['moonSilk','pearlSilk','mistSilk','wovenInk','silkInk'].includes(material)) return 4500
+  if (['moonSilk', 'pearlSilk', 'mistSilk', 'wovenInk', 'silkInk', 'celadon', 'river', 'silvery'].includes(material)) return 4500
   return 0
 }
 
-function hairMesh(triangles, uv, reduce) {
-  // Keep detail on the large locks. Fine flyaway fibres use four or five
-  // sides per UV ring and should not compete with the main locks for samples.
+// Fine strands are tubes with a UV seam and three sides. Simplifying their
+// triangles in isolation leaves broken tips. Keep continuous ribbons instead,
+// using two original vertices per ring so skinning and wind follow the curve.
+function ribbons(indices, uv, positions, loose) {
+  const result = []
+  const ring = 18
+  if (indices.length % ring !== 0) return null
+  let strand = 0
+  for (let start = 0; start < indices.length;) {
+    let end = start
+    while (end + ring < indices.length && indices[end + 2] === indices[end + ring + 1]) end += ring
+    if (uv[2 * indices[start] + 1] !== 0 || uv[2 * indices[end + 2] + 1] < .9999) return null
+    // Choose the widest strip in the portrait view. Stay on that side down
+    // the entire length of the strand to avoid twists as the head turns.
+    if (strand++ % 2 === 0) {
+      const count = (end - start) / ring + 1
+      const mid = start + Math.floor(count / 2) * ring
+      let side = 0
+      let width = 0
+      for (const offset of [0, 6, 12]) {
+        const a = indices[mid + offset] * 3
+        const b = indices[mid + offset + 1] * 3
+        const projected = Math.hypot(positions[b] - positions[a], positions[b + 2] - positions[a + 2])
+        if (projected > width) {
+          width = projected
+          side = offset
+        }
+      }
+      // Flyaways cross the bright sky. Keep their full arc at the silhouette.
+      const stride = loose ? 1 : (count > 30 ? 3 : 2)
+      for (let i = start; i <= end; i += stride * ring) {
+        const j = Math.min(end, i + (stride - 1) * ring)
+        const a = indices[i + side]
+        const b = indices[i + side + 1]
+        const c = indices[j + side + 2]
+        const d = indices[j + side + 5]
+        result.push(a, b, c, a, c, d)
+      }
+    }
+    start = end + ring
+  }
+  return result
+}
+
+function hairMesh(triangles, uv, positions, reduce, loose) {
   const locks = []
   const wisps = []
   for (let i = 0; i < triangles.length; i += 3) {
@@ -76,15 +124,17 @@ function hairMesh(triangles, uv, reduce) {
     const b = uv[2 * triangles[i + 1]]
     const c = uv[2 * triangles[i + 2]]
     const span = Math.max(a, b, c) - Math.min(a, b, c)
-    const target = Math.abs(span - .25) < .0001 || Math.abs(span - .2) < .0001 ? wisps : locks
+    const fine = Math.abs(span - 1 / 3) < .0001
+    const target = fine ? wisps : locks
     target.push(triangles[i], triangles[i + 1], triangles[i + 2])
   }
   const result = []
   if (locks.length) {
-    for (const i of reduce(new Uint32Array(locks), locks.length * .19 / 3, .00035)) result.push(i)
+    for (const i of reduce(new Uint32Array(locks), locks.length * .225 / 3, .00035)) result.push(i)
   }
   if (wisps.length) {
-    for (const i of reduce(new Uint32Array(wisps), wisps.length * .038 / 3, .000026)) result.push(i)
+    const strips = ribbons(wisps, uv, positions, loose) || reduce(new Uint32Array(wisps), wisps.length * .12 / 3, .000026)
+    for (const i of strips) result.push(i)
   }
   return result
 }
@@ -98,6 +148,7 @@ function distinctTriangles(source) {
     const a = source[i]
     const b = source[i + 1]
     const c = source[i + 2]
+    if (a === b || b === c || a === c) continue
     const low = Math.min(a, b, c)
     const high = Math.max(a, b, c)
     const middle = a + b + c - low - high
@@ -129,7 +180,8 @@ function simplifyMesh(part) {
     cursor += length
   }
   const face = Boolean(part.crease)
-  const hair = /^(Tóc|Chân tóc)/.test(part.name)
+  const hair = part.uv && /^(Tóc|Chân tóc|Búi tóc)/.test(part.name)
+  const loose = segments.some(segment => segment.material === 'gossamer')
   if (face) {
     // Keep the eyelid contour and the closed lip line intact when sculpting.
     const crease = read(part.crease)
@@ -159,8 +211,10 @@ function simplifyMesh(part) {
       return indices
     }
     let result
-    if (hair) result = hairMesh(triangles, read(part.uv), reduce)
-    else if (part.name === 'Lông mày' || part.name === 'Lông mi' || material === 'eye') result = triangles
+    if (hair) result = hairMesh(triangles, read(part.uv), positions, reduce, loose)
+    // Keep rings intact on the decorative cords that fold away during Nhất Chỉ.
+    else if (part.name.startsWith('Tơ vàng') || part.name === 'Lông mày' ||
+             part.name === 'Lông mi' || material === 'eye') result = triangles
     else result = reduce(triangles, target, face ? .009 : .0012)
     result = distinctTriangles(result)
     if (!result.length) throw new Error(part.name + ' lost material ' + material)

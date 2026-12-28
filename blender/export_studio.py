@@ -1,4 +1,4 @@
-"""Export a Lâm Phong – Bạch Vũ .blend to the two studio packs used by the web editor.
+"""Export a character .blend to the studio packs used by the web editor.
 
 Run in a background Blender process. Changes to the scene are never saved to the .blend.
 """
@@ -13,10 +13,11 @@ from tempfile import TemporaryDirectory
 import bpy
 import numpy as np
 
-RIG = bpy.data.objects["Lâm Phong | Rig"]
-PANEL = bpy.data.objects["Chỉnh mặt | Lâm Phong"]
-SKIN = bpy.data.objects["Cơ thể • Lâm Phong"]
-CATALOG = json.loads(bpy.data.texts["Lâm Phong • Thông số"].as_string())
+CATALOG = json.loads(next(t for t in bpy.data.texts if t.name.endswith(" • Thông số")).as_string())
+CHARACTER = CATALOG.get("character", "Lâm Phong")
+RIG = bpy.data.objects[CATALOG.get("rig", CHARACTER + " | Rig")]
+PANEL = bpy.data.objects[CATALOG["controller"]]
+SKIN = bpy.data.objects["Cơ thể • " + CHARACTER]
 ACTIONS = [bpy.data.actions[name] for name in CATALOG["actions"]]
 GROUPS = {"rig": "01 •", "body": "02 •", "cloth": "03 •", "armor": "04 •", "weapon": "05 •", "halo": "08 •"}
 COL = {
@@ -25,8 +26,9 @@ COL = {
 
 
 def set_reference_pose(rest):
-    RIG.animation_data.action = ACTIONS[-1]
-    RIG.animation_data.action_slot = ACTIONS[-1].slots[0]
+    reference = next(a for a in ACTIONS if a.name.endswith("• Tỉ lệ"))
+    RIG.animation_data.action = reference
+    RIG.animation_data.action_slot = reference.slots[0]
     RIG.data.pose_position = "REST" if rest else "POSE"
     RIG.update_tag()
     bpy.context.scene.frame_set(1)
@@ -87,8 +89,7 @@ class Bundle:
                 spec["emission"] = m["lumens"]
             if m["file"]:
                 if key in ("skin", "eye"):
-                    image = "Da • Bạch Vũ" if key == "skin" else "Mống mắt • Bạch Vũ"
-                    packed = bpy.data.images[image].packed_file
+                    packed = m.node_tree.nodes["Màu xem nhanh"].image.packed_file
                     spec["alpha"] = False
                     spec["color"] = "ffffff"
                 else:
@@ -101,7 +102,7 @@ class Bundle:
             self.header["materials"][key] = spec
         return key
 
-    def mesh(self, obj, depsgraph, bone_order):
+    def mesh(self, obj, depsgraph, bone_order, visibility):
         target = obj.evaluated_get(depsgraph)
         mesh = target.data
         mesh.calc_loop_triangles()
@@ -143,10 +144,10 @@ class Bundle:
                 weights[vertex.index, j] = val
                 joints[vertex.index, j] = joint
         weights /= weights.sum(axis=1, keepdims=True)
-        info = {"name": obj.name, "group": obj["group"], "segments": segments}
+        info = {"name": obj.name, "group": obj["group"], "segments": segments, **visibility}
         textured = any("map" in self.header["materials"][key] for key in material_names)
         source = None
-        if textured or obj.name.startswith(("Tóc", "Chân tóc")):
+        if textured or (mesh.uv_layers.active and obj.name.startswith(("Tóc", "Chân tóc", "Búi tóc"))):
             loops = get(mesh.loop_triangles, "loops", 3, "i")[sort]
             uv = get(mesh.uv_layers.active.data, "uv", 2)[loops.ravel()]
             pairs = np.empty((len(uv), 3), dtype="i")
@@ -191,26 +192,50 @@ class Bundle:
                     tracks[i, j, :3] = m.translation
                     tracks[i, j, 3:] = [q.x, q.y, q.z, q.w]
             print("Pack", act.name, count, "frames", flush=True)
-            self.header["clips"].append({"name": act.name, "frames": count, "values": self.buffer(tracks)})
+            clip = {"name": act.name, "frames": count, "values": self.buffer(tracks)}
+            curves = act.layers[0].strips[0].channelbag(act.slots[0]).fcurves
+            samples = range(first, last + 1)
+            clip["tracks"] = {}
+            for name in ANIMATED:
+                fc = curves.find('["' + name + '"]')
+                values = np.array([fc.evaluate(f) for f in samples], dtype="<f4")
+                clip["tracks"][name] = self.buffer(values)
+            index = len(self.header["clips"])
+            if index < 3:
+                clock = curves.find('["Nhịp chiêu"]', index=index)
+                clip["phase"] = [round(clock.evaluate(f), 5) for f in samples]
+            if act.name.endswith("• Nhất Chỉ Phá Không"):
+                clip["cast"] = True
+            self.header["clips"].append(clip)
         slots.action = orig
         slots.action_slot = orig.slots[0]
         scene.frame_set(frame)
 
     def save(self, folder):
-        # The header addresses both buffers. Cut on the first equipment array,
-        # never within an attribute. The web loader reads either buffer in place.
+        # All packs share the same address space. Split only at attribute
+        # boundaries so the browser can keep each decompressed buffer in place.
+        objects = self.header["objects"]
+        first_hair = next(obj for obj in objects if obj["name"].startswith("Tóc"))
+        first_gear = next(obj for obj in objects if obj["group"] != "body")
+        hair_start = first_hair.get("uv", first_hair["position"])[0]
+        gear_start = first_gear.get("uv", first_gear["position"])[0]
+        if not 0 < hair_start < gear_start < len(self.data):
+            raise ValueError("Expected body, hair and equipment in that order")
         metadata = json.dumps(self.header, ensure_ascii=False, separators=(",", ":")).encode()
         metadata += b" " * (-len(metadata) % 4)
-        first_gear = next(obj for obj in self.header["objects"] if obj["group"] != "body")
-        boundary = first_gear["position"][0]
         prefix = struct.pack("<I", len(metadata)) + metadata
         folder.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=folder) as tmp:
-            body = Path(tmp) / "studio-body.bin"
-            gear = Path(tmp) / "studio-gear.bin"
-            body.write_bytes(gzip.compress(prefix + self.data[:boundary], compresslevel=6, mtime=0))
-            gear.write_bytes(gzip.compress(self.data[boundary:], compresslevel=6, mtime=0))
-            for file in (body, gear):
+            files = []
+            for name, payload in (
+                ("body", prefix + self.data[:hair_start]),
+                ("hair", memoryview(self.data)[hair_start:gear_start]),
+                ("gear", memoryview(self.data)[gear_start:]),
+            ):
+                file = Path(tmp) / f"studio-{name}.bin"
+                file.write_bytes(gzip.compress(payload, compresslevel=6, mtime=0))
+                files.append(file)
+            for file in files:
                 print("Packed", file.name, file.stat().st_size, "bytes", flush=True)
                 file.replace(folder / file.name)
 
@@ -227,9 +252,18 @@ class Bundle:
             else:
                 driver = keys.animation_data.drivers.find(key.path_from_id("value")).driver
                 control = driver.variables[0].targets[0]
+                # The embroidered lotus inherits its deformation from the robe's shape key.
+                if isinstance(control.id, bpy.types.Key):
+                    parent = control.id.animation_data.drivers.find(control.data_path)
+                    control = parent.driver.variables[0].targets[0]
+                if control.id != RIG:
+                    raise ValueError((obj.name, key.name, control.data_path))
                 track = json.loads(control.data_path)[0]
-                if control.id != RIG or track not in ANIMATED:
+                if track not in ANIMATED:
                     raise ValueError((obj.name, key.name, track))
+                # Evaluating one rig property already includes all keys driven by it.
+                if any(name == track for name, *_ in motions):
+                    continue
                 xyz, normals = sample_target(obj, RIG, track, 1.0, source)
             delta = xyz - positions
             turn = normals - normal
@@ -276,6 +310,71 @@ ANIMATED = (
     "Lụa trong",
     "Dải mây",
 )
+if "Kiếm chỉ" in RIG:
+    ANIMATED += ("Kiếm chỉ", "Tơ mai", "Gió tây", "Gió về", "Đuôi ngọc")
+
+
+# Sample the same visibility switches as the Blender sidebar. Some ornaments
+# follow two switches, e.g. a wrist braid also needs the appropriate bracer.
+SWITCHES = {
+    "Phát quan": "crown",
+    "Hoa tai": "earrings",
+    "Găng tay": "gloves",
+    "Dây chu sa": "braid",
+    "Tà áo": "robe",
+    "Ngọc bội": "pendant",
+    "Hộ tâm": "breast",
+    "Giáp vai trái": "shoulders.L",
+    "Giáp vai phải": "shoulders.R",
+    "Giáp tay trái": "bracers.L",
+    "Giáp tay phải": "bracers.R",
+    "Mang kiếm": "weapon",
+    "Pháp luân": "halo",
+}
+
+
+def equipment(scene):
+    candidates = [o for o in scene.objects if o.type == "MESH" and o.get("group")]
+    switches = [key for key in SWITCHES if key in RIG]
+    for key in switches:
+        RIG[key] = True
+    RIG["Võ phục"] = False
+    RIG["Huyền kim"] = False
+    RIG["Nhịp chiêu"] = [0.0] * 3
+
+    def visible():
+        RIG.update_tag()
+        bpy.context.view_layer.update()
+        return {ob for ob in candidates if not ob.hide_render}
+
+    variants = []
+    for cast in range(2 if "Kiếm chỉ" in RIG else 1):
+        if "Kiếm chỉ" in RIG:
+            RIG["Kiếm chỉ"] = float(cast)
+        active = visible()
+        slots = {ob: [] for ob in active}
+        for key in switches:
+            RIG[key] = False
+            for ob in active - visible():
+                slots[ob].append(SWITCHES[key])
+            RIG[key] = True
+        variants.append(slots)
+    if "Kiếm chỉ" in RIG:
+        RIG["Kiếm chỉ"] = 0.0
+    meshes = {}
+    for obj in candidates:
+        states = [i for i, slots in enumerate(variants) if obj in slots]
+        if not states:
+            continue
+        flags = {"slots": variants[states[0]][obj]}
+        if len(states) < len(variants):
+            flags["cast"] = bool(states[0])
+        meshes[obj] = flags
+        obj.driver_remove("hide_viewport")
+        obj.hide_viewport = False
+    RIG.update_tag()
+    bpy.context.view_layer.update()
+    return meshes
 
 
 def run(destination):
@@ -302,6 +401,10 @@ def run(destination):
             }
         )
 
+    pack.header["character"] = CHARACTER
+    pack.header["outfit"] = CATALOG.get("outfitName", "Bạch Vũ")
+    pack.header["scale"] = float(rig.scale.x)
+    pack.header["measurements"] = CATALOG.get("measurements", {})
     pack.header["face"] = {k: CATALOG[k] for k in ("fields", "version", "controller", "presets")}
     for field in CATALOG["fields"]:
         if "choices" not in field:
@@ -310,45 +413,16 @@ def run(destination):
     rig.animation_data.action = None
     for key in ANIMATED:
         rig[key] = 0.0
-    for key in [
-        "Mang kiếm",
-        "Pháp luân",
-        "Tà áo",
-        "Hộ tâm",
-        "Găng tay",
-        "Dây chu sa",
-        "Phát quan",
-        "Ngọc bội",
-        "Giáp vai trái",
-        "Giáp vai phải",
-        "Giáp tay trái",
-        "Giáp tay phải",
-    ]:
-        rig[key] = True
-    rig["Võ phục"] = False
-    rig["Huyền kim"] = False
-    rig.update_tag()
-    bpy.context.view_layer.update()
-    meshes = [o for o in scene.objects if o.type == "MESH" and o.get("group") and "Võ phục" not in o.name]
-    for ob in meshes:
-        ob.hide_viewport = False
-    bpy.context.view_layer.update()
+    meshes = equipment(scene)
     print("Meshes", len(meshes), "groups", set(o.get("group") for o in meshes), flush=True)
-    for ob in meshes:
-        print("Reading", ob.name, flush=True)
-        pack.mesh(ob, bpy.context.evaluated_depsgraph_get(), index)
+    for ob, visibility in meshes.items():
+        print("Reading", ob.name, visibility, flush=True)
+        pack.mesh(ob, bpy.context.evaluated_depsgraph_get(), index, visibility)
     thin = bpy.data.scenes.new("Chuyển động")
     thin.collection.children.link(COL["rig"])
     bpy.context.window.scene = thin
     set_reference_pose(False)
     pack.motion(rig, bones)
-    for action, clip in zip(ACTIONS, pack.header["clips"], strict=True):
-        curves = action.layers[0].strips[0].channelbag(action.slots[0]).fcurves
-        clip["tracks"] = {}
-        for name in ANIMATED:
-            fc = curves.find('["' + name + '"]')
-            values = np.array([fc.evaluate(f) for f in range(1, 1 + clip["frames"])], dtype="<f4")
-            clip["tracks"][name] = pack.buffer(values)
     pack.save(destination)
 
 

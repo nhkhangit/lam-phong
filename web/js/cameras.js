@@ -5,7 +5,7 @@
   const heightAngle = radians(plan.pitch)
   const slope = fov => 2 * Math.tan(radians(fov) / 2)
   const { state } = app
-  app.makeCamera = (canvas, panel) => {
+  app.makeCamera = (canvas, panel, clips) => {
     const camera = new T.PerspectiveCamera(plan.fov, 1, .018, 170)
     const controls = new T.OrbitControls(camera, canvas)
     controls.enableDamping = true
@@ -40,9 +40,20 @@
       camera.position.copy(controls.target).addScaledVector(direction, distance)
     }
     function aim() {
-      const { clip, time, fps } = state
+      const { clip } = state
+      const current = clips[clip]
+      if (current.cast) {
+        // Match the side camera. In portrait, keep the hand and both feet on screen.
+        const span = state.gear.halo ? 3.06 : 2.12
+        const width = T.MathUtils.clamp(aspect * span, 2.06, 3.58)
+        const distance = Math.max(span, width / aspect) * verticalRatio / slope(camera.fov)
+        controls.maxDistance = Math.max(36, distance * 1.6)
+        controls.target.set(width / 2 - .88, state.gear.halo ? 1.11 : .87, 0)
+        place(0, radians(1.65), distance)
+        return
+      }
       const samples = (state.gear.halo ? plan.halo : plan.tracks)[clip]
-      const at = T.MathUtils.clamp(time * fps, 0, samples.length - 1)
+      const at = T.MathUtils.clamp(app.phaseAt(current, state) - 1, 0, samples.length - 1)
       const i = Math.floor(at)
       const j = Math.min(i + 1, samples.length - 1)
       const read = index => T.MathUtils.lerp(samples[i][index], samples[j][index], at - i)
@@ -121,7 +132,7 @@
     function portrait(az=0, reset=false) {
       stopInertia()
       manual = true
-      const span = closeSculpt ? .266 : .459
+      const span = closeSculpt ? .258 : .418
       const distance = reset ? span * previousFit / slope(camera.fov) : controls.getDistance()
       if (closeSculpt) controls.target.set(0, 1.795, .102)
       else controls.target.set(0, 1.825, .073)

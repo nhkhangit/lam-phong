@@ -5,12 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b252e">
   <link rel="icon" href="data:,">
-  <title>Lâm Phong · Bạch Vũ 3D | Geometal Games</title>
-  <meta name="description" content="Nắn gương mặt, phối tiên bào, thử quyền, cước và kiếm. Tải nhân vật Lâm Phong dạng GLB kèm khung xương và chuyển động để dùng trong game.">
+  <title>Lâm Phong và Vân Ly · Tạo nhân vật 3D | Geometal Games</title>
+  <meta name="description" content="Nắn gương mặt, phối tiên bào, thử quyền, cước và kiếm. Tải Lâm Phong hoặc Vân Ly dạng GLB kèm khung xương và chuyển động để dùng trong game.">
   <link rel="canonical" href="https://games.geometal.store/lam-phong/">
-  <meta property="og:title" content="Lâm Phong · Bạch Vũ 3D | Geometal Games">
+  <meta property="og:title" content="Lâm Phong và Vân Ly · Tạo nhân vật 3D | Geometal Games">
   <meta property="og:image" content="https://games.geometal.store/lam-phong/data/mau-0.webp">
-  <link rel="preload" href="data/game.bin" as="fetch" crossorigin="anonymous">
   <link rel="stylesheet" href="viewer.css">
   <link rel="stylesheet" href="portrait.css">
   <link rel="stylesheet" href="export.css">
@@ -43,6 +42,14 @@
       <a class="back-games round" href="https://games.geometal.store/" title="Về Geometal Games" aria-label="Về Geometal Games"><i data-lucide="arrow-left"></i></a>
       <div><h1>Lâm Phong</h1><p id="phase">Kết ấn</p></div>
     </header>
+    <nav id="characters" class="normal" aria-label="Chọn nhân vật">
+      <a href="./" data-character="lam-phong" aria-label="Lâm Phong · Bạch Vũ">
+        <img src="data/mau-0.webp" alt=""><span>Lâm Phong</span>
+      </a>
+      <a href="?nhan-vat=van-ly" data-character="van-ly" aria-label="Vân Ly · Thanh Liên">
+        <img src="data/van-ly/mau-0.webp" alt=""><span>Vân Ly</span>
+      </a>
+    </nav>
     <nav id="view-tools" class="normal" aria-label="Công cụ">
       <button id="reset" class="round" title="Đặt lại góc nhìn (R)" aria-label="Đặt lại góc nhìn"><i data-lucide="focus"></i></button>
       <button id="full" class="round" title="Toàn màn hình (F)" aria-label="Toàn màn hình"><i data-lucide="expand"></i></button>
@@ -50,10 +57,10 @@
     </nav>
     <nav id="shortcuts" class="normal" aria-label="Tùy chỉnh nhân vật">
       <button id="edit-face" title="Chỉnh mặt (C)" aria-controls="atelier">
-        <img src="data/chinh-mat.webp" alt=""><span>Chỉnh mặt</span>
+        <img data-picture="chinh-mat.webp" alt=""><span>Chỉnh mặt</span>
       </button>
       <button id="show-gear" title="Trang bị (G)" aria-controls="gear" aria-expanded="false">
-        <img src="data/trang-bi.webp" alt=""><span>Trang bị</span>
+        <img data-picture="trang-bi.webp" alt=""><span>Trang bị</span>
       </button>
     </nav>
     <aside id="gear" class="glass normal" aria-label="Trang bị" hidden>
@@ -63,10 +70,11 @@
       </div>
       <div id="wardrobe">
         <div id="dyes" role="group" aria-label="Màu tiên bào">
-          <button data-color="day" aria-pressed="true"><img src="data/bach-vu.webp" alt=""><span>Bạch Vũ</span></button>
-          <button data-color="night" aria-pressed="false"><img src="data/huyen-kim.webp" alt=""><span>Huyền Kim</span></button>
+          <button data-color="day" aria-pressed="true"><img id="robe-image" alt=""><span id="robe-label">Bạch Vũ</span></button>
+          <button data-color="night" aria-pressed="false"><img data-picture="huyen-kim.webp" alt=""><span>Huyền Kim</span></button>
         </div>
-        <div class="gear-row"><label><input data-group="crown" type="checkbox" checked role="switch">Trâm hạc</label></div>
+        <div class="gear-row"><label><input data-group="crown" type="checkbox" checked role="switch"><span id="pin-label">Trâm hạc</span></label></div>
+        <div class="gear-row" id="earrings-row" hidden><label><input data-group="earrings" type="checkbox" checked role="switch">Hoa tai ngọc</label></div>
         <div class="gear-row"><label><input data-group="shoulders" type="checkbox" checked role="switch">Giáp vai</label>
           <button data-piece="shoulders" data-side="L" aria-pressed="true" aria-label="Giáp vai trái">Trái</button>
           <button data-piece="shoulders" data-side="R" aria-pressed="true" aria-label="Giáp vai phải">Phải</button>
@@ -76,7 +84,10 @@
           <button data-piece="bracers" data-side="L" aria-pressed="true" aria-label="Giáp tay trái">Trái</button>
           <button data-piece="bracers" data-side="R" aria-pressed="true" aria-label="Giáp tay phải">Phải</button>
         </div>
-        <div class="gear-row"><label><input data-group="robe" type="checkbox" checked role="switch">Tà áo và ngọc bội</label></div>
+        <div class="gear-row"><label><input data-group="robe" type="checkbox" checked role="switch">Tà áo</label></div>
+        <div class="gear-row"><label><input data-group="pendant" type="checkbox" checked role="switch">Ngọc bội</label></div>
+        <div class="gear-row"><label><input data-group="gloves" type="checkbox" role="switch">Găng tay</label></div>
+        <div class="gear-row"><label><input data-group="braid" type="checkbox" role="switch">Dây chu sa</label></div>
         <div class="gear-row"><label><input data-group="weapon" type="checkbox" role="switch">Kiếm Trường Phong</label></div>
         <div class="gear-row"><label><input data-group="halo" type="checkbox" role="switch">Pháp luân Tam Nhật</label></div>
       </div>
@@ -89,6 +100,7 @@
         <button data-motion="0" aria-label="Quyền pháp" title="Quyền pháp (1)"><span>Quyền<span class="suffix"> pháp</span></span></button>
         <button data-motion="1" aria-label="Cước pháp" title="Cước pháp (2)"><span>Cước<span class="suffix"> pháp</span></span></button>
         <button data-motion="2" aria-label="Kiếm pháp" title="Kiếm pháp (3)"><span>Kiếm<span class="suffix"> pháp</span></span></button>
+        <button data-motion="6" aria-label="Nhất Chỉ Phá Không" title="Nhất Chỉ Phá Không (7)">Nhất Chỉ</button>
       </div>
       <div class="scrub">
         <button id="back" aria-label="Lùi một khung" title="Lùi một khung (←)"><i data-lucide="step-back"></i></button>
@@ -175,7 +187,7 @@
         </fieldset>
         <label for="animation-set">Chuyển động</label>
         <select id="animation-set" name="motion">
-          <option value="all">Cả 6 bài võ và tư thế</option>
+          <option value="all">Tất cả bài võ và tư thế</option>
           <option value="current"></option>
           <option value="rig">Chỉ lấy khung xương và nhân vật</option>
         </select>
@@ -185,7 +197,7 @@
         <button type="submit" class="primary" id="download-glb"><i data-lucide="file-down"></i>Tải GLB</button>
         <div class="export-links">
           <a href="https://github.com/nhkhangit/lam-phong" target="_blank" rel="noopener noreferrer">Mã nguồn và hướng dẫn</a>
-          <a href="https://games.geometal.store/lam-phong/downloads/v3.3.0/LamPhong-BachVu.blend" download>Tệp Blender</a>
+          <a id="source-blend" download>Tệp Blender</a>
         </div>
       </form>
     </dialog>

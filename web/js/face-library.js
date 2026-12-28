@@ -3,12 +3,13 @@
   app.makeLibrary = ({ version, presets, fields }) => {
     const memory = new Map()
     const controls = new Map(fields.map(field => [field.id, field]))
-    const storageKey = version + '.looks'
-    const activeKey = version + '.applied'
+    const prefix = app.profile.id === 'lam-phong' ? version : version + '.' + app.profile.id
+    const storageKey = prefix + '.looks'
+    const activeKey = prefix + '.applied'
 
     function decode(data) {
       if (!data || data.version !== version || !data.values || Array.isArray(data.values) ||
-          typeof data.values !== 'object') throw Error('Tệp không đúng định dạng mẫu mặt Lâm Phong.')
+          typeof data.values !== 'object') throw Error('Tệp không đúng định dạng mẫu mặt ' + app.profile.name + '.')
       const clean = {}
       for (const [id, value] of Object.entries(data.values)) {
         const field = controls.get(id)
@@ -67,7 +68,7 @@
       const stream = new Blob([JSON.stringify(record, null, 2)], { type: 'application/json' })
       const link = document.createElement('a')
       link.href = URL.createObjectURL(stream)
-      link.download = 'LamPhong-' + (record.label || 'Khuon-mat').replace(/[^\p{L}0-9-]+/gu, '-') + '.json'
+      link.download = app.profile.file + '-' + (record.label || 'Khuon-mat').replace(/[^\p{L}0-9-]+/gu, '-') + '.json'
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 15000)
     }

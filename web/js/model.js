@@ -12,7 +12,7 @@
     const lengths = responses.map(response => Number(response.headers.get('Content-Length')))
     const total = lengths.every(size => size > 0) ? lengths.reduce((a, b) => a + b) : 0
     let loaded = 0
-    const [data, equipment] = await Promise.all(responses.map(response => {
+    const buffers = await Promise.all(responses.map(response => {
       let source = response.body
       if (update && total) {
         source = source.pipeThrough(new TransformStream({
@@ -25,16 +25,19 @@
       }
       return new Response(source.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
     }))
+    const [data] = buffers
     const headerSize = new DataView(data).getUint32(0, true)
     const header = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, headerSize)))
     if (header.format !== 1) throw new Error('Sai phiên bản dữ liệu nhân vật.')
-    // Hai phần dùng chung bảng địa chỉ. Giữ riêng bộ đệm để tránh sao chép cả lưới gốc.
-    const boundary = data.byteLength - 4 - headerSize
+    // Các phần dùng chung bảng địa chỉ. Mỗi thuộc tính nằm trọn trong một bộ đệm.
     header.read = ([offset, byteCount, type]) => {
       const Type = types[type]
-      const count = byteCount / Type.BYTES_PER_ELEMENT
-      if (equipment && offset >= boundary) return new Type(equipment, offset - boundary, count)
-      return new Type(data, 4 + headerSize + offset, count)
+      let local = 4 + headerSize + offset
+      for (const buffer of buffers) {
+        if (local < buffer.byteLength) return new Type(buffer, local, byteCount / Type.BYTES_PER_ELEMENT)
+        local -= buffer.byteLength
+      }
+      throw new RangeError('Dữ liệu nhân vật bị thiếu.')
     }
     return header
   }
@@ -92,7 +95,7 @@
       if (spec.map) material.map = await embeddedTexture(header.read(spec.map))
       if (name === 'skin') {
         material.color.setRGB(1, 1, 1)
-        material.roughness = 0.58
+        material.roughness = 0.643
         material.envMapIntensity = .47
       }
       if (name === 'mouth') {
@@ -107,13 +110,17 @@
             `#include <map_fragment>
              vec2 center = vMapUv.y > .5 ? vec2(.7052,.7032) : vec2(.2925,.2942);
              float edge = smoothstep(.111, .1225, length(vMapUv - center));
-             diffuseColor.rgb *= mix(irisTint, vec3(1.), edge);`)
+             diffuseColor.rgb *= mix(irisTint, vec3(1.), edge);`).replace('#include <lights_fragment_end>', `
+             #include <lights_fragment_end>
+             // Lift the iris below the upper eyelid while preserving the dark pupil.
+             reflectedLight.directDiffuse += diffuseColor.rgb * mix(.69, .22, edge);
+             reflectedLight.indirectDiffuse += vec3(.007, .0058, .006) * (1. - edge);`)
         }
-        material.clearcoat = .065
+        material.clearcoat = .119
         material.clearcoatRoughness = .18
         material.envMapIntensity = .44
         material.roughness = .315
-        material.specularIntensity = .22
+        material.specularIntensity = .26
       }
       if (name === 'catchlight') {
         material.emissive.setRGB(1.,.92,.8)
@@ -125,7 +132,7 @@
         material.normalScale.setScalar(0.33)
       }
       if (name.startsWith('hair') || name === 'strand' || name === 'gossamer') {
-        material.roughness = .69
+        material.roughness = .76
         material.envMapIntensity = .23
       }
       if (name === 'browline' || name === 'fuzz') {
@@ -195,6 +202,8 @@
     const slots = info.segments.map(([name, count], index) => {
       geometry.addGroup(first, count, index)
       first += count
+      // The brow's fine hairs share a colour slot with the ponytail in the source.
+      if (info.name === 'Lông mày' && name === 'strand') return materials.fuzz
       return materials[name]
     })
     const targets = Object.entries(info.morphs || {}).map(([id, ref]) => ({
@@ -203,9 +212,17 @@
     return { geometry, slots, targets }
   }
 
-  app.readModel = async (level, update, signal) => {
-    const files = level === 'studio' ? ['studio-body.bin', 'studio-gear.bin'] : 'game.bin'
-    const header = await app.unpack(files, update, signal)
+  // One-based Blender time before retiming, shared by the VFX and camera.
+  app.phaseAt = (clip, state) => {
+    const time = Math.min(clip.frames - 1, state.time * state.fps)
+    if (!clip.phase) return time + 1
+    const index = Math.floor(time)
+    return T.MathUtils.lerp(clip.phase[index], clip.phase[Math.ceil(time)], time - index)
+  }
+
+  app.readModel = async (files, update, signal) => {
+    const header = await app.unpack(files.map(name => app.profile.folder + name), update, signal)
+    if (header.character !== app.profile.name) throw new Error('Sai bộ dữ liệu nhân vật.')
     const materials = await makeMaterials(header)
     const parts = header.objects.map(info => ({ info, ...buildGeometry(header, info, materials) }))
     const clips = header.clips.map(clip => ({
@@ -213,6 +230,8 @@
       values: header.read(clip.values),
       tracks: Object.fromEntries(Object.entries(clip.tracks).map(([name, ref]) => [name, header.read(ref)]))
     }))
-    return { bones: header.bones, clips, parts, fps: header.fps, face: header.face, materials }
+    const { bones, fps, face, scale, character, studioBytes, measurements } = header
+    const studioFiles = header.studioFiles || ['studio-body.bin', 'studio-gear.bin']
+    return { bones, clips, parts, fps, face, materials, scale, character, studioBytes, studioFiles, measurements }
   }
 })(window.ThanhVan, window.THREE)

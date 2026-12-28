@@ -1,6 +1,4 @@
-"""LÂM PHONG • Nhấn Alt P trong Text Editor để thêm bảng Lâm Phong vào thanh bên (N).
-Mô hình vẫn sử dụng các thuộc tính của Chỉnh mặt | Lâm Phong khi chưa mở bảng này.
-"""
+"""Nhấn Alt P trong Text Editor để thêm bảng của nhân vật vào thanh bên (N)."""
 import bpy
 import json
 import math
@@ -9,9 +7,10 @@ from bpy.props import EnumProperty, IntProperty, StringProperty
 from bpy_extras.io_utils import ImportHelper, ExportHelper
 
 # Bảng tên và khoảng giá trị được đóng gói cùng nhân vật.
-DATA = json.loads(bpy.data.texts["Lâm Phong • Thông số"].as_string())
+DATA = json.loads(next(t for t in bpy.data.texts if t.name.endswith(" • Thông số")).as_string())
+CHARACTER = DATA.get("character", "Lâm Phong")
 SCHEMA = {f["id"]: f for f in DATA["fields"]}
-RIG = "Lâm Phong | Rig"
+RIG = DATA.get("rig", CHARACTER + " | Rig")
 TABS = list(dict.fromkeys(f["section"] for f in DATA["fields"]))
 
 def controller():
@@ -101,7 +100,7 @@ class LAMPHONG_OT_set_action(bpy.types.Operator):
     bl_idname = "lamphong.set_action"
     bl_label = "Chuyển tư thế"
     bl_options = {'UNDO'}
-    number: IntProperty(min=0, max=5)
+    number: IntProperty(min=0, max=len(DATA["actions"]) - 1)
     def execute(self, context):
         rig = bpy.data.objects[RIG]
         clip = bpy.data.actions.get(DATA["actions"][self.number])
@@ -114,7 +113,7 @@ class LAMPHONG_OT_set_action(bpy.types.Operator):
         rig.data.pose_position = "POSE"
         rig.update_tag()
         # Combat, stance, airborne hero and orthographic reference each have a suitable frame.
-        number = (3, 3, 3, 2, 0, 2)[self.number]
+        number = DATA.get("sceneForAction", (3, 3, 3, 2, 0, 2))[self.number]
         if self.number == 4 and context.scene.name == DATA["scenes"][1]:
             number = 1
         go_to(context, number, 1)
@@ -133,14 +132,15 @@ class LAMPHONG_OT_portrait(bpy.types.Operator):
         rv = context.space_data.region_3d
         rv.view_perspective = 'ORTHO'
         rv.view_rotation = Quaternion((math.sqrt(.5),math.sqrt(.5),0.,0.))
-        rv.view_location = (0.,-.084,1.821)
-        rv.view_distance = .611
+        scale = bpy.data.objects[RIG].scale.x
+        rv.view_location = (0., -.084 * scale, 1.821 * scale)
+        rv.view_distance = .611 * scale
         context.space_data.overlay.show_overlays = False
         return {'FINISHED'}
 
 class LAMPHONG_PT_faces(bpy.types.Panel):
     bl_label = "Chỉnh mặt"
-    bl_category = "Lâm Phong"
+    bl_category = CHARACTER
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
     @classmethod
@@ -212,10 +212,16 @@ class LAMPHONG_OT_scene(bpy.types.Operator):
     bl_label = "Đổi góc nhìn"
     bl_description = "Đổi máy quay và ánh sáng, giữ tư thế ở khung hiện tại"
     bl_options = {'UNDO'}
-    number: IntProperty(min=0, max=3)
+    number: IntProperty(min=0, max=len(DATA["scenes"]) - 1)
     view: IntProperty(min=0, max=5)
     def execute(self, context):
         try:
+            rig = bpy.data.objects[RIG]
+            if self.number == 4:
+                return bpy.ops.lamphong.set_action(number=6)
+            if rig.get("Kiếm chỉ", 0.) > .5:
+                action = (4, 4, 5, 0)[self.number]
+                bpy.ops.lamphong.set_action(number=action)
             go_to(context, self.number, context.scene.frame_current, self.view)
         except ValueError as err:
             self.report({'ERROR'}, str(err))
@@ -223,8 +229,8 @@ class LAMPHONG_OT_scene(bpy.types.Operator):
         return {'FINISHED'}
 
 class LAMPHONG_PT_studio(bpy.types.Panel):
-    bl_label = "Bạch Vũ"
-    bl_category = "Lâm Phong"
+    bl_label = DATA.get("outfitName", "Bạch Vũ")
+    bl_category = CHARACTER
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
     @classmethod
@@ -262,7 +268,7 @@ class LAMPHONG_PT_studio(bpy.types.Panel):
 
 class LAMPHONG_PT_equipment(bpy.types.Panel):
     bl_label = "Trang bị"
-    bl_category = "Lâm Phong"
+    bl_category = CHARACTER
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
     @classmethod
@@ -275,7 +281,8 @@ class LAMPHONG_PT_equipment(bpy.types.Panel):
             row = layout.row(align=True)
             if rig["Võ phục"] and label not in ("Võ phục","Hiện phép","Mang kiếm","Pháp luân","Huyền kim"):
                 row.enabled = False
-            if label == "Dây chu sa" and not rig["Giáp tay trái"]:
+            wrist = "Giáp tay phải" if rig.get("Kiếm chỉ", 0.) > .5 else "Giáp tay trái"
+            if label == "Dây chu sa" and not rig[wrist]:
                 row.enabled = False
             row.prop(rig, channel(label), text=DATA["equipment_labels"].get(label, label))
 
@@ -305,6 +312,6 @@ def install():
                     if area.type == 'VIEW_3D':
                         area.spaces.active.show_region_ui=True
                         area.tag_redraw()
-    print("Lâm Phong • Mở Layout, nhấn N và chọn Lâm Phong")
+    print(f"{CHARACTER} • Mở Layout, nhấn N và chọn {CHARACTER}")
 if __name__ == "__main__":
     install()

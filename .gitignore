@@ -1,4 +1,5 @@
 node_modules/
+__pycache__/
 *.blend[0-9]*
 *.log
 .DS_Store

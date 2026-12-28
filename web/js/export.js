@@ -18,13 +18,13 @@
 
     function summarize() {
       view.gear.weapon = sword.checked
-      const selected = model.parts.filter(({ info }) => app.hasPart(view, info))
+      const selected = model.parts.filter(({ info }) => app.hasPart(view, info, motion.value))
       const count = selected.reduce((sum, part) => sum + part.geometry.index.count / 3, 0)
       const studio = selected.reduce((sum, part) => sum + part.info.studioTriangles, 0)
-      const dye = view.night ? 'Huyền Kim' : 'Bạch Vũ'
+      const dye = view.night ? 'Huyền Kim' : app.profile.outfit
       byId('outfit').textContent = dye + ' · ' + selected.length + ' phần · ' + (app.state.editing ? 'Mặt đang chỉnh' : 'Mặt hiện tại')
       byId('mesh-count').textContent = numbers.format(count) + ' tam giác'
-      byId('studio-count').textContent = numbers.format(studio) + ' tam giác · tải thêm 59 MB'
+      byId('studio-count').textContent = numbers.format(studio) + ' tam giác · tải thêm ' + Math.ceil(model.studioBytes / 1e6) + ' MB'
       status.replaceChildren()
     }
 
@@ -34,6 +34,7 @@
       resume = app.state.running
       app.state.running = false
       sword.checked = view.gear.weapon
+      motion.querySelector('[value="all"]').textContent = 'Cả ' + model.clips.length + ' bài võ và tư thế'
       motion.querySelector('[value="current"]').textContent = 'Chỉ xuất ' + model.clips[view.clip].name.split('• ').at(-1)
       summarize()
       dialog.showModal()
@@ -79,7 +80,7 @@
         let source = model
         if (hd) {
           await report('Đang tải lưới gốc…')
-          source = await app.readModel('studio', percent => {
+          source = await app.readModel(model.studioFiles, percent => {
             if (!signal.aborted) status.textContent = 'Đang tải lưới gốc · ' + percent + '%'
           }, signal)
           signal.throwIfAborted()
@@ -91,8 +92,8 @@
         await report('Đang tạo vật liệu…')
         const file = await app.toGLB(source, selection, mode, signal, report)
         signal.throwIfAborted()
-        const outfit = selection.night ? 'HuyenKim' : 'BachVu'
-        save(file, 'LamPhong-' + outfit + (hd ? '-HD' : '') + '.glb')
+        const outfit = selection.night ? 'HuyenKim' : app.profile.set
+        save(file, app.profile.file + '-' + outfit + (hd ? '-HD' : '') + '.glb')
       } catch (error) {
         if (signal.aborted) return
         console.error(error)

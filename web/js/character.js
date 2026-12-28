@@ -36,7 +36,8 @@
     function slotForBone(name) {
       if (/^(Sword|Sheath)/.test(name)) return 'weapon'
       if (/^(Halo|Sigil|Mandala)/.test(name)) return 'halo'
-      if (/^(Gown|Mantle|Train|Pendant|Tabard|Apron|Skirt)/.test(name)) return 'robe'
+      if (name.startsWith('Pendant')) return 'pendant'
+      if (/^(Gown|Mantle|Train|Tabard|Apron|Skirt)/.test(name)) return 'robe'
       if (name.startsWith('Pauldron')) return 'shoulders'
     }
     function boneColor(name) {
@@ -79,18 +80,19 @@
     }
   }
 
-  function groupFor(info) {
-    if (/^(Trung y|Tà áo|Tà sau|Sa ngoài|Vạt hông|Vạt trước|Ngọc bội|Thêu • Phù Vân|Thêu • Tường Vân|Tơ vàng)/.test(info.name)) return 'robe'
-    if (info.name.startsWith('Phát quan')) return 'crown'
-    return info.group
+  function visible(state, slot, side) {
+    return (state.gear[slot] ?? true) && (state.sides[slot]?.[side] ?? true)
   }
 
-  function visible(state, slot, name) {
-    const side = name.startsWith('Dây cổ tay') ? 'L' : name.slice(-1)
-    return (state.gear[slot] ?? true) && (state.sides?.[slot]?.[side] ?? true)
+  app.hasPart = (state, info, mode = 'current') => {
+    // The right pauldron, wrist cord and trailing ribbon change with the seventh action.
+    const casting = mode === 'current' && state.clip === 6
+    if (mode !== 'all' && info.cast !== undefined && info.cast !== casting) return false
+    return info.slots.every(key => {
+      const [slot, side] = key.split('.')
+      return visible(state, slot, side)
+    })
   }
-
-  app.hasPart = (state, info) => visible(state, groupFor(info), info.name)
 
   app.applyDye = (model, night) => {
     for (const material of Object.values(model.materials)) {
@@ -101,13 +103,12 @@
 
   app.makeCharacter = (model, scene) => {
     const root = new T.Group()
-    root.name = 'Lâm Phong'
+    root.name = model.character
     const skeleton = makeSkeleton(root, model.bones)
     const meshes = model.parts.map(({ info, geometry, slots }) => {
       const mesh = new T.SkinnedMesh(geometry, slots)
       mesh.bind(skeleton, new T.Matrix4())
       mesh.name = info.name
-      mesh.userData.group = groupFor(info)
       mesh.castShadow = !['Lông mi', 'Lông mày'].includes(mesh.name)
       mesh.receiveShadow = true
       mesh.frustumCulled = false
@@ -148,9 +149,9 @@
         bone.position.fromArray(data, a).lerp(v.fromArray(data, c), mix)
         bone.quaternion.fromArray(data, a + 3).slerp(q.fromArray(data, c + 3), mix)
       }
-      for (const mesh of meshes) mesh.visible = visible(state, mesh.userData.group, mesh.name)
+      for (const [i, mesh] of meshes.entries()) mesh.visible = app.hasPart(state, model.parts[i].info)
       root.updateMatrixWorld(true)
-      overlay(state, (slot, name) => visible(state, slot, name))
+      overlay(state, (slot, name) => visible(state, slot, name.slice(-1)))
     }
     const anchors = new Map(skeleton.bones.map(bone => [bone.name, bone]))
     return { root, meshes, anchors, applyPose, updateFace }
