@@ -2,29 +2,39 @@
 ;((app, T) => {
   const types = { B: Uint8Array, H: Uint16Array, I: Uint32Array, h: Int16Array, f: Float32Array }
 
-  app.unpack = async function unpack(file, update, signal) {
-    const response = await fetch('data/' + file, { signal })
-    if (!response.ok || !response.body) throw new Error('Không tải được ' + file)
-    const total = Number(response.headers.get('Content-Length'))
+  app.unpack = async function unpack(files, update, signal) {
+    const names = Array.isArray(files) ? files : [files]
+    const responses = await Promise.all(names.map(async name => {
+      const response = await fetch('data/' + name, { signal })
+      if (!response.ok || !response.body) throw new Error('Không tải được ' + name)
+      return response
+    }))
+    const lengths = responses.map(response => Number(response.headers.get('Content-Length')))
+    const total = lengths.every(size => size > 0) ? lengths.reduce((a, b) => a + b) : 0
     let loaded = 0
-    let source = response.body
-    if (update && total) {
-      source = source.pipeThrough(new TransformStream({
-        transform(chunk, controller) {
-          loaded += chunk.byteLength
-          update(Math.round(100 * loaded / total))
-          controller.enqueue(chunk)
-        }
-      }))
-    }
-    const stream = source.pipeThrough(new DecompressionStream('gzip'))
-    const data = await new Response(stream).arrayBuffer()
+    const [data, equipment] = await Promise.all(responses.map(response => {
+      let source = response.body
+      if (update && total) {
+        source = source.pipeThrough(new TransformStream({
+          transform(chunk, controller) {
+            loaded += chunk.byteLength
+            update(Math.round(100 * loaded / total))
+            controller.enqueue(chunk)
+          }
+        }))
+      }
+      return new Response(source.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    }))
     const headerSize = new DataView(data).getUint32(0, true)
     const header = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, headerSize)))
     if (header.format !== 1) throw new Error('Sai phiên bản dữ liệu nhân vật.')
+    // Hai phần dùng chung bảng địa chỉ. Giữ riêng bộ đệm để tránh sao chép cả lưới gốc.
+    const boundary = data.byteLength - 4 - headerSize
     header.read = ([offset, byteCount, type]) => {
       const Type = types[type]
-      return new Type(data, 4 + headerSize + offset, byteCount / Type.BYTES_PER_ELEMENT)
+      const count = byteCount / Type.BYTES_PER_ELEMENT
+      if (equipment && offset >= boundary) return new Type(equipment, offset - boundary, count)
+      return new Type(data, 4 + headerSize + offset, count)
     }
     return header
   }
@@ -81,7 +91,7 @@
       material.name = name
       if (spec.map) material.map = await embeddedTexture(header.read(spec.map))
       if (name === 'skin') {
-        material.color.setRGB(1.081 * 1.04, .945 * 1.025, .968 * 1.14)
+        material.color.setRGB(1, 1, 1)
         material.roughness = 0.58
         material.envMapIntensity = .47
       }
@@ -90,31 +100,20 @@
         material.envMapIntensity = .05
       }
       if (name === 'eye') {
-        material.userData.irisTint = new T.Vector3(.60, .52, .49)
+        material.userData.irisTint = new T.Vector3(1, 1, 1)
         material.onBeforeCompile = shader => {
           shader.uniforms.irisTint = { value: material.userData.irisTint }
           shader.fragmentShader = 'uniform vec3 irisTint;\n' + shader.fragmentShader.replace('#include <map_fragment>',
             `#include <map_fragment>
-             vec3 sampleEye = diffuseColor.rgb;
              vec2 center = vMapUv.y > .5 ? vec2(.7052,.7032) : vec2(.2925,.2942);
-             vec2 uvIris = vMapUv - center;
-             float radius = length(uvIris);
-             float underLid = mix(1.46,.462,smoothstep(-.081,.058,uvIris.y));
-             float tone = .009 + .017*smoothstep(0.,.034,radius)
-                        + .497*smoothstep(.034,.047,radius)
-                        + .192*smoothstep(.047,.061,radius)
-                        + .045*smoothstep(.061,.087,radius)
-                        - .308*smoothstep(.087,.104,radius)
-                        - .313*smoothstep(.104,.114,radius)
-                        + .076*smoothstep(.114,.126,radius);
-             vec3 pigment = irisTint * underLid * tone * (dot(sampleEye,vec3(1.1,.595,.26))+.015);
-             diffuseColor.rgb = mix(pigment,sampleEye,smoothstep(.117,.129,radius));`)
+             float edge = smoothstep(.111, .1225, length(vMapUv - center));
+             diffuseColor.rgb *= mix(irisTint, vec3(1.), edge);`)
         }
-        material.clearcoat = .24
-        material.clearcoatRoughness = .11
-        material.envMapIntensity = .74
-        material.roughness = .229
-        material.specularIntensity = .52
+        material.clearcoat = .065
+        material.clearcoatRoughness = .18
+        material.envMapIntensity = .44
+        material.roughness = .315
+        material.specularIntensity = .22
       }
       if (name === 'catchlight') {
         material.emissive.setRGB(1.,.92,.8)
@@ -125,9 +124,13 @@
         material.normalMap = weave
         material.normalScale.setScalar(0.33)
       }
-      if (name.startsWith('hair') || name === 'strand') {
-        material.roughness = 0.628
-        material.envMapIntensity = .29
+      if (name.startsWith('hair') || name === 'strand' || name === 'gossamer') {
+        material.roughness = .69
+        material.envMapIntensity = .23
+      }
+      if (name === 'browline' || name === 'fuzz') {
+        material.roughness = .88
+        material.envMapIntensity = .12
       }
       if (spec.nightColor) {
         material.userData.day = material.color.clone()
@@ -151,21 +154,23 @@
     geometry.setAttribute('normal', attribute('normal', 3, true))
     geometry.setAttribute('skinWeight', attribute('weights', 4, true))
     geometry.setAttribute('skinIndex', attribute('joints', 4))
-    if (info.motion) {
-      const indices = header.read(info.motion.indices)
-      const deltas = header.read(info.motion.deltas)
+    for (const target of info.motions || []) {
+      const indices = header.read(target.indices)
+      const deltas = header.read(target.deltas)
       const size = geometry.getAttribute('position').count * 3
       const motion = new Float32Array(size)
       const turn = new Float32Array(size)
       for (let i = 0; i < indices.length; i++) {
         for (let j = 0; j < 3; j++) {
-          motion[indices[i] * 3 + j] = deltas[i * 6 + j] / 1e6
+          motion[indices[i] * 3 + j] = deltas[i * 6 + j] / target.scale
           turn[indices[i] * 3 + j] = deltas[i * 6 + j + 3] / 16000
         }
       }
       geometry.morphTargetsRelative = true
-      geometry.morphAttributes.position = [new T.BufferAttribute(motion, 3)]
-      geometry.morphAttributes.normal = [new T.BufferAttribute(turn, 3)]
+      geometry.morphAttributes.position ??= []
+      geometry.morphAttributes.normal ??= []
+      geometry.morphAttributes.position.push(new T.BufferAttribute(motion, 3))
+      geometry.morphAttributes.normal.push(new T.BufferAttribute(turn, 3))
     }
     if (info.gloss) geometry.setAttribute('gloss', attribute('gloss', 1, true))
     if (info.crease) geometry.setAttribute('crease', attribute('crease', 1, true))
@@ -199,14 +204,14 @@
   }
 
   app.readModel = async (level, update, signal) => {
-    const header = await app.unpack(level === 'studio' ? 'studio.bin' : 'game.bin', update, signal)
+    const files = level === 'studio' ? ['studio-body.bin', 'studio-gear.bin'] : 'game.bin'
+    const header = await app.unpack(files, update, signal)
     const materials = await makeMaterials(header)
     const parts = header.objects.map(info => ({ info, ...buildGeometry(header, info, materials) }))
     const clips = header.clips.map(clip => ({
       ...clip,
       values: header.read(clip.values),
-      tone: clip.tone && header.read(clip.tone),
-      wind: clip.wind && header.read(clip.wind)
+      tracks: Object.fromEntries(Object.entries(clip.tracks).map(([name, ref]) => [name, header.read(ref)]))
     }))
     return { bones: header.bones, clips, parts, fps: header.fps, face: header.face, materials }
   }

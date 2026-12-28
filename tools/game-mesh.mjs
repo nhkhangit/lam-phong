@@ -5,7 +5,9 @@ import { gzipSync, gunzipSync } from 'node:zlib'
 import { MeshoptSimplifier as simplify } from 'meshoptimizer'
 
 const data = new URL('../web/data/', import.meta.url)
-const input = gunzipSync(readFileSync(new URL('studio.bin', data)))
+const input = Buffer.concat(['studio-body.bin', 'studio-gear.bin'].map(file =>
+  gunzipSync(readFileSync(new URL(file, data)))
+))
 const headerSize = input.readUInt32LE()
 const header = JSON.parse(input.toString('utf8', 4, 4 + headerSize))
 const types = { B: Uint8Array, H: Uint16Array, I: Uint32Array, h: Int16Array, f: Float32Array }
@@ -56,32 +58,12 @@ function remapOffsets(indices, deltas, kept) {
 
 function budget(material, part) {
   if (material === 'skin') return 42500
-  if (material === 'eye') return 3800
+  if (material === 'satinInk') return 1700
   if (material === 'mouth' || material === 'catchlight') return 1100
-  if (part.name.startsWith('Phát quan')) return 1400
-  // The high collar and sleeve trims frame the face in portrait mode.
-  if (part.name.startsWith('Áo') && ['gold', 'lightgold', 'trim', 'thread', 'silver', 'brocade', 'shadowSilk'].includes(material)) return 1500
-  if (material === 'lining' || material === 'cloth') return 4500
-  if (part.name === 'Lông mi') return 5100
+  if (part.name.startsWith('Phát quan')) return 1600
+  if (part.name.startsWith('Giao lĩnh')) return 2200
+  if (['moonSilk','pearlSilk','mistSilk','wovenInk','silkInk'].includes(material)) return 4500
   return 0
-}
-
-// Eyebrows consist of six rings per hair. Preserve the full silhouette of
-// each hair when seen from the front by replacing its tube with a tapered strip.
-function browStrips(indices, positions) {
-  const strips = []
-  for (let i = 0; i < indices.length; i += 120) {
-    const start = indices[i]
-    let prev
-    for (const t of [0, 2, 3, 5]) {
-      const a = start + t * 4
-      const width = k => Math.hypot(positions[3 * k] - positions[3 * k + 6], positions[3 * k + 2] - positions[3 * k + 8])
-      const left = width(a) > width(a + 1) ? a : a + 1
-      if (prev !== undefined) strips.push(prev, prev + 2, left + 2, prev, left + 2, left)
-      prev = left
-    }
-  }
-  return strips
 }
 
 function hairMesh(triangles, uv, reduce) {
@@ -147,12 +129,16 @@ function simplifyMesh(part) {
     cursor += length
   }
   const face = Boolean(part.crease)
-  const hair = part.name.startsWith('Tóc')
+  const hair = /^(Tóc|Chân tóc)/.test(part.name)
   if (face) {
-    // A very narrow seam controls whether the mouth closes in the neutral pose.
+    // Keep the eyelid contour and the closed lip line intact when sculpting.
     const crease = read(part.crease)
     for (let i = 0; i < count; i++) {
-      if (crease[i] > 150) locked[i] = 1
+      const x = Math.abs(positions[3 * i])
+      const y = positions[3 * i + 1]
+      const z = positions[3 * i + 2]
+      const lid = y < -.076 && z > 1.773 && z < 1.808 && x > .009 && x < .057
+      if (crease[i] > 150 || lid) locked[i] = 1
     }
   }
 
@@ -174,7 +160,7 @@ function simplifyMesh(part) {
     }
     let result
     if (hair) result = hairMesh(triangles, read(part.uv), reduce)
-    else if (part.name === 'Lông mày') result = browStrips(triangles, positions)
+    else if (part.name === 'Lông mày' || part.name === 'Lông mi' || material === 'eye') result = triangles
     else result = reduce(triangles, target, face ? .009 : .0012)
     result = distinctTriangles(result)
     if (!result.length) throw new Error(part.name + ' lost material ' + material)
@@ -197,8 +183,7 @@ function simplifyMesh(part) {
     const [index, delta] = remapOffsets(shape.index, shape.delta, kept)
     Object.assign(shape, { index, delta })
   }
-  if (part.motion) {
-    const motion = part.motion
+  for (const motion of part.motions || []) {
     const [indices, deltas] = remapOffsets(motion.indices, motion.deltas, kept)
     Object.assign(motion, { indices, deltas })
   }
@@ -213,7 +198,8 @@ for (const material of Object.values(header.materials)) {
 }
 const total = header.objects.map(simplifyMesh).reduce((a, b) => a + b)
 for (const clip of header.clips) {
-  for (const key of ['values', 'tone', 'wind']) clip[key] = pack(read(clip[key]))
+  clip.values = pack(read(clip.values))
+  for (const key of Object.keys(clip.tracks)) clip.tracks[key] = pack(read(clip.tracks[key]))
 }
 const json = Buffer.from(JSON.stringify(header))
 const padding = Buffer.alloc(-json.length & 3, 32)

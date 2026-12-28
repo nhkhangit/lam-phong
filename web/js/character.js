@@ -80,13 +80,13 @@
   }
 
   function groupFor(info) {
-    if (/^(Trung y|Đại bào|Vạt trước|Ngọc bội)/.test(info.name)) return 'robe'
+    if (/^(Trung y|Tà áo|Tà sau|Sa ngoài|Vạt hông|Vạt trước|Ngọc bội|Thêu • Phù Vân|Thêu • Tường Vân|Tơ vàng)/.test(info.name)) return 'robe'
     if (info.name.startsWith('Phát quan')) return 'crown'
     return info.group
   }
 
   function visible(state, slot, name) {
-    const side = name.slice(-1)
+    const side = name.startsWith('Dây cổ tay') ? 'L' : name.slice(-1)
     return (state.gear[slot] ?? true) && (state.sides?.[slot]?.[side] ?? true)
   }
 
@@ -120,7 +120,7 @@
     root.rotation.x = -Math.PI / 2
     scene.add(root)
     const motions = model.parts.flatMap(({ info }, i) =>
-      info.motion ? [{ mesh: meshes[i], track: info.motion.track }] : []
+      (info.motions || []).map(({ track }, index) => ({ mesh: meshes[i], track, index }))
     )
     const stride = skeleton.bones.length * 7
     const q = new T.Quaternion()
@@ -136,9 +136,9 @@
       const frame = Math.floor(sample)
       const next = Math.min(clip.frames - 1, frame + 1)
       const mix = sample - frame
-      for (const { mesh, track } of motions) {
-        const values = clip[track]
-        mesh.morphTargetInfluences[0] = T.MathUtils.lerp(values[frame], values[next], mix)
+      for (const { mesh, track, index } of motions) {
+        const values = clip.tracks[track]
+        mesh.morphTargetInfluences[index] = T.MathUtils.lerp(values[frame], values[next], mix)
       }
       const data = clip.values
       for (let b = 0; b < skeleton.bones.length; b++) {

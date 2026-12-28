@@ -111,7 +111,13 @@ class LAMPHONG_OT_set_action(bpy.types.Operator):
         rig.animation_data_create()
         rig.animation_data.action = clip
         rig.animation_data.action_slot = clip.slots[0]
-        context.scene.frame_set(1)
+        rig.data.pose_position = "POSE"
+        rig.update_tag()
+        # Combat, stance, airborne hero and orthographic reference each have a suitable frame.
+        number = (3, 3, 3, 2, 0, 2)[self.number]
+        if self.number == 4 and context.scene.name == DATA["scenes"][1]:
+            number = 1
+        go_to(context, number, 1)
         return {'FINISHED'}
 
 class LAMPHONG_OT_portrait(bpy.types.Operator):
@@ -121,14 +127,14 @@ class LAMPHONG_OT_portrait(bpy.types.Operator):
     bl_options = {'UNDO'}
     def execute(self, context):
         from mathutils import Quaternion
-        if context.screen.is_animation_playing:
+        if context.screen and context.screen.is_animation_playing:
             bpy.ops.screen.animation_cancel(restore_frame=False)
         bpy.ops.lamphong.set_action(number=5)
         rv = context.space_data.region_3d
         rv.view_perspective = 'ORTHO'
         rv.view_rotation = Quaternion((math.sqrt(.5),math.sqrt(.5),0.,0.))
-        rv.view_location = (0.,-.084,1.827)
-        rv.view_distance = .78
+        rv.view_location = (0.,-.084,1.821)
+        rv.view_distance = .611
         context.space_data.overlay.show_overlays = False
         return {'FINISHED'}
 
@@ -165,25 +171,121 @@ class LAMPHONG_PT_faces(bpy.types.Panel):
                 index = min(field["max"], max(0, panel[name]))
                 col.label(text=field["choices"][index]["label"], icon='COLOR')
 
-class LAMPHONG_PT_outfit(bpy.types.Panel):
-    bl_label = "Võ học và trang bị"
+"""Embedded into Chinh-mat.py when the asset is saved."""
+def go_to(context, number, frame, view=0):
+    names = DATA["scenes"]
+    scene = bpy.data.scenes.get(names[number])
+    if not scene:
+        raise ValueError("Cần khôi phục tên cảnh " + names[number])
+    if context.screen and context.screen.is_animation_playing:
+        bpy.ops.screen.animation_cancel(restore_frame=False)
+    if number == 2:
+        camera = scene.objects.get(DATA["studio"][view])
+        if camera is None:
+            raise ValueError("Thiếu máy ảnh trong cảnh tạo hình.")
+        scene.camera = camera
+    context.window.scene = scene
+    scene.frame_set(frame)
+    rig = scene.objects.get(RIG)
+    if rig and rig.mode == 'OBJECT':
+        context.view_layer.objects.active = rig
+        rig.select_set(True)
+    if not context.screen:
+        return
+    for area in context.screen.areas:
+        if area.type != 'VIEW_3D':
+            continue
+        space = area.spaces.active
+        if not space.use_local_camera:
+            space.camera = scene.camera
+        elif area == context.area:
+            space.camera = scene.camera
+        space.overlay.show_overlays = False
+        rv = space.region_3d
+        rv.view_camera_offset = (0., 0.)
+        rv.view_camera_zoom = 14 if number == 3 else 21
+        rv.view_perspective = 'CAMERA'
+        area.tag_redraw()
+
+class LAMPHONG_OT_scene(bpy.types.Operator):
+    bl_idname = "lamphong.scene"
+    bl_label = "Đổi góc nhìn"
+    bl_description = "Đổi máy quay và ánh sáng, giữ tư thế ở khung hiện tại"
+    bl_options = {'UNDO'}
+    number: IntProperty(min=0, max=3)
+    view: IntProperty(min=0, max=5)
+    def execute(self, context):
+        try:
+            go_to(context, self.number, context.scene.frame_current, self.view)
+        except ValueError as err:
+            self.report({'ERROR'}, str(err))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+class LAMPHONG_PT_studio(bpy.types.Panel):
+    bl_label = "Bạch Vũ"
     bl_category = "Lâm Phong"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
     @classmethod
-    def poll(cls,context):
+    def poll(cls, context):
         return RIG in context.scene.objects
-    def draw(self,context):
+    def draw(self, context):
         ui = self.layout
-        rig = bpy.data.objects[RIG]
-        grid = ui.grid_flow(columns=2, align=True, even_columns=True)
-        for i, name in enumerate(DATA["actions"]):
-            grid.operator("lamphong.set_action", text=name.split(" • ")[-1]).number=i
+        grid = ui.grid_flow(columns=2, even_columns=True, align=True)
+        for index, title in enumerate(DATA["scenes"]):
+            op = grid.operator("lamphong.scene", text=title.split(" • ")[-1], depress=context.scene.name == title)
+            op.number = index
+        if context.scene.name == DATA["scenes"][2]:
+            for start, labels in ((0, ["Trước","Bên","Sau"]), (3, ["Mặt","Góc 35°","Nghiêng"])):
+                row = ui.row(align=True)
+                for i, label in enumerate(labels, start):
+                    is_active = context.scene.camera and context.scene.camera.name == DATA["studio"][i]
+                    op = row.operator("lamphong.scene", text=label, depress=bool(is_active))
+                    op.number, op.view = 2, i
         ui.separator()
-        for label in DATA["outfit"]:
-            ui.prop(rig, channel(label), text=label)
+        action = bpy.data.objects[RIG].animation_data.action
+        grid = ui.grid_flow(columns=2, even_columns=True, align=True)
+        for index, name in enumerate(DATA["actions"]):
+            active = action is not None and action.name == name
+            op = grid.operator("lamphong.set_action", text=name.split(" • ")[-1], depress=active)
+            op.number = index
+        row = ui.row(align=True)
+        row.operator("screen.frame_jump", text="", icon='REW').end = False
+        playing = context.screen.is_animation_playing
+        row.operator("screen.animation_play", text="Dừng" if playing else "Phát", icon='PAUSE' if playing else 'PLAY')
+        row.operator("render.render", text="Kết xuất", icon='RENDER_STILL')
+        shading = context.space_data.shading
+        row = ui.row(align=True)
+        row.prop_enum(shading, "type", "SOLID", text="Xem nhanh", icon='SHADING_SOLID')
+        row.prop_enum(shading, "type", "MATERIAL", text="Vật liệu", icon='SHADING_TEXTURE')
 
-classes = (LAMPHONG_OT_apply_preset, LAMPHONG_OT_load_json, LAMPHONG_OT_save_json, LAMPHONG_OT_set_action, LAMPHONG_OT_portrait, LAMPHONG_PT_faces, LAMPHONG_PT_outfit)
+class LAMPHONG_PT_equipment(bpy.types.Panel):
+    bl_label = "Trang bị"
+    bl_category = "Lâm Phong"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    @classmethod
+    def poll(cls, context):
+        return RIG in context.scene.objects
+    def draw(self, context):
+        layout = self.layout
+        rig = bpy.data.objects[RIG]
+        for label in DATA["outfit"]:
+            row = layout.row(align=True)
+            if rig["Võ phục"] and label not in ("Võ phục","Hiện phép","Mang kiếm","Pháp luân","Huyền kim"):
+                row.enabled = False
+            if label == "Dây chu sa" and not rig["Giáp tay trái"]:
+                row.enabled = False
+            row.prop(rig, channel(label), text=DATA["equipment_labels"].get(label, label))
+
+
+classes = (
+    LAMPHONG_OT_apply_preset, LAMPHONG_OT_load_json, LAMPHONG_OT_save_json,
+    LAMPHONG_OT_scene, LAMPHONG_OT_set_action, LAMPHONG_OT_portrait,
+    LAMPHONG_PT_studio, LAMPHONG_PT_faces, LAMPHONG_PT_equipment,
+)
+
 def install():
     owner = bpy.types.WindowManager
     if hasattr(owner, "lp_face_part"):

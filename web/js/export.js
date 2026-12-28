@@ -24,7 +24,7 @@
       const dye = view.night ? 'Huyền Kim' : 'Bạch Vũ'
       byId('outfit').textContent = dye + ' · ' + selected.length + ' phần · ' + (app.state.editing ? 'Mặt đang chỉnh' : 'Mặt hiện tại')
       byId('mesh-count').textContent = numbers.format(count) + ' tam giác'
-      byId('studio-count').textContent = numbers.format(studio) + ' tam giác · tải thêm 40 MB'
+      byId('studio-count').textContent = numbers.format(studio) + ' tam giác · tải thêm 59 MB'
       status.replaceChildren()
     }
 

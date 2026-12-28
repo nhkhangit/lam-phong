@@ -75,12 +75,12 @@
   }
 
   function materialType(key) {
-    if (key.startsWith('hair') || key === 'strand') return 'hair'
+    if (key.startsWith('hair') || key === 'strand' || key === 'gossamer') return 'hair'
     if (key === 'skin') return 'skin'
-    if (['cloth','trim','brocade','shadowSilk'].includes(key)) return 'silk'
-    if (['pants','dark','crimson','lining','cloud'].includes(key)) return 'garment'
-    if (['leather','welt','boot','wrap'].includes(key)) return 'hide'
-    if (['brass','gold','iron','oxid','lightgold'].includes(key)) return 'bronze'
+    if (['moonSilk','pearlSilk','silverSilk','mistSilk','silkInk','satinInk','knotSilk'].includes(key)) return 'silk'
+    if (['wovenInk','dark','crimson','pressed','braid','braidLight'].includes(key)) return 'garment'
+    if (['leather','welt','boot','wrap','bootInk','inkLeather'].includes(key)) return 'hide'
+    if (['brass','gold','iron','oxid','lightgold','craneGold','goldLip','quill','purl','wheat'].includes(key)) return 'bronze'
   }
 
   app.finishSurface = (name, material) => {

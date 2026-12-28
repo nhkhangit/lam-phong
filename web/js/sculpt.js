@@ -45,11 +45,13 @@
 
   function tintControls({ face, materials }) {
     const palette = Object.fromEntries(face.fields.filter(f => f.choices).map(f => [f.id, f.choices]))
-    const tones = { strand: .56, hair: 1, hair2: 1.63, hair3: 2.51, browline: .71, fuzz: .86 }
+    const tones = { strand: .56, hair: 1, hair2: 1.63, hair3: 2.51, gossamer: 2.9, browline: .71, fuzz: .86 }
     return values => {
       const [r, g, b] = palette.skinTone[values.skinTone || 0].rgb
-      materials.skin.color.setRGB(1.081 * r, .945 * g, .968 * b)
-      materials.eye.userData.irisTint.fromArray(palette.iris[values.iris || 0].rgb)
+      const [r0, g0, b0] = palette.skinTone[0].rgb
+      materials.skin.color.setRGB(r / r0, g / g0, b / b0)
+      const iris = palette.iris[values.iris || 0].rgb
+      materials.eye.userData.irisTint.fromArray(iris.map((value, i) => value / palette.iris[0].rgb[i]))
       const hair = palette.hairTone[values.hairTone || 0].rgb
       for (const [name, factor] of Object.entries(tones)) {
         const material = materials[name]

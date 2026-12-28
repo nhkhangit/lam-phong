@@ -17,8 +17,8 @@
     [[1,'191 cm · 8,3 đầu']]
   ]
   const signature = [
-    { name: 'Long Quyền', frame: 126 }, { name: 'Phong Cước', frame: 71 },
-    { name: 'Trảm Nguyệt', frame: 66 }
+    { name: 'Long Quyền', frame: 124 }, { name: 'Phong Cước', frame: 68 },
+    { name: 'Trảm Nguyệt', frame: 63 }
   ]
   function icon(button, symbol, title, key) {
     const glyph = document.createElement('i')

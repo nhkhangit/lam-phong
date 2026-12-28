@@ -115,9 +115,12 @@
     const weights = new Uint16Array(4 * count)
     const uv = material.map ? new Float32Array(2 * count) : null
     const color = material.vertexColors ? new Uint8Array(4 * count) : null
-    const motion = geometry.morphAttributes.position
-    const delta = motion && new Float32Array(3 * count)
-    const turn = motion && new Float32Array(3 * count)
+    const motions = (geometry.morphAttributes.position || []).map((position, index) => ({
+      translation: position.array,
+      rotation: geometry.morphAttributes.normal[index].array,
+      delta: new Float32Array(3 * count),
+      turn: new Float32Array(3 * count)
+    }))
     for (let i = 0; i < count; i++) {
       const v = rows[i]
       const j = 3 * v
@@ -125,9 +128,9 @@
       positionAt(position, 3 * i, p, j)
       if (len > 0) positionAt(normal, 3 * i, n, j, 1 / len)
       else normal[3 * i + 1] = 1
-      if (motion) {
-        positionAt(delta, 3 * i, motion[0].array, j)
-        positionAt(turn, 3 * i, geometry.morphAttributes.normal[0].array, j)
+      for (const { delta, turn, translation, rotation } of motions) {
+        positionAt(delta, 3 * i, translation, j)
+        positionAt(turn, 3 * i, rotation, j)
       }
       for (let k = 0; k < 4; k++) {
         const weight = source.skinWeight.array[4 * v + k]
@@ -158,8 +161,11 @@
       attributes, material: materialIndex,
       indices: writer.accessor(indices, 'SCALAR', { target: ELEMENT_ARRAY_BUFFER })
     }
-    if (motion) {
-      result.targets = [{ POSITION: attr(delta, 'VEC3', { bounds: true }), NORMAL: attr(turn, 'VEC3') }]
+    if (motions.length) {
+      result.targets = motions.map(({ delta, turn }) => ({
+        POSITION: attr(delta, 'VEC3', { bounds: true }),
+        NORMAL: attr(turn, 'VEC3')
+      }))
     }
     return result
   }
@@ -190,10 +196,11 @@
     const node = { name: info.name, mesh: doc.meshes.push(mesh) - 1, skin: 0 }
     const id = doc.nodes.push(node) - 1
     doc.scenes[0].nodes.push(id)
-    if (info.motion) {
-      mesh.weights = [0]
-      mesh.extras = { targetNames: [info.motion.track === 'wind' ? 'Wind' : 'Expression'] }
-      tracks.push({ node: id, track: info.motion.track })
+    if (info.motions?.length) {
+      const names = info.motions.map(motion => motion.track)
+      mesh.weights = names.map(() => 0)
+      mesh.extras = { targetNames: names }
+      tracks.push({ node: id, names })
     }
   }
 
@@ -232,7 +239,14 @@
       channel(joint, 'translation', positions, 'VEC3')
       channel(joint, 'rotation', rotations, 'VEC4')
     }
-    for (const { node, track } of tracks) channel(node, 'weights', clip[track], 'SCALAR')
+    for (const { node, names } of tracks) {
+      const values = new Float32Array(count * names.length)
+      names.forEach((name, index) => {
+        const samples = clip.tracks[name]
+        for (let i = 0; i < count; i++) values[i * names.length + index] = samples[i]
+      })
+      channel(node, 'weights', values, 'SCALAR')
+    }
     return { name: clip.name, channels, samplers }
   }
 

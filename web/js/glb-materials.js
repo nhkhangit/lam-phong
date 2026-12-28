@@ -24,25 +24,18 @@
     }
   }
 
-  function iris({ data, width, height }, color, tint) {
-    // The source eye texture has two separate UV islands, one per eye.
+  function iris({ data, width, height }, tint) {
+    // The Blender texture already contains the lid shadow and the iris pattern.
     for (const [cx, cy] of [[.7052, .7032], [.2925, .2942]]) {
       for (let row = Math.floor((1 - cy - .13) * height); row < (1 - cy + .13) * height; row++) {
         const y = 1 - (row + .5) / height - cy
-        const shade = 1.46 - .998 * smooth(-.081, .058, y)
         for (let col = Math.floor((cx - .13) * width); col < (cx + .13) * width; col++) {
-          const r = Math.hypot((col + .5) / width - cx, y)
-          if (r >= .129) continue
+          const radius = Math.hypot((col + .5) / width - cx, y)
+          if (radius >= .1225) continue
+          const edge = smooth(.111, .1225, radius)
           const i = 4 * (row * width + col)
-          const light = linear[data[i]] * color[0] * 1.1 +
-            linear[data[i + 1]] * color[1] * .595 + linear[data[i + 2]] * color[2] * .26 + .015
-          const power = .009 + .017 * smooth(0, .034, r) + .497 * smooth(.034, .047, r) +
-            .192 * smooth(.047, .061, r) + .045 * smooth(.061, .087, r) -
-            .308 * smooth(.087, .104, r) - .313 * smooth(.104, .114, r) + .076 * smooth(.114, .126, r)
-          const edge = smooth(.117, .129, r)
           for (let c = 0; c < 3; c++) {
-            const pigment = tint[c] * shade * power * light / color[c]
-            data[i + c] = srgb(pigment * (1 - edge) + linear[data[i + c]] * edge)
+            data[i + c] = srgb(linear[data[i + c]] * (tint[c] * (1 - edge) + edge))
           }
         }
       }
@@ -59,7 +52,7 @@
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
     const color = material.color.toArray()
     if (material.name === 'skin') skin(pixels.data, color)
-    if (material.name === 'eye') iris(pixels, color, material.userData.irisTint.toArray())
+    if (material.name === 'eye') iris(pixels, material.userData.irisTint.toArray())
     context.putImageData(pixels, 0, 0)
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
     canvas.width = canvas.height = 1

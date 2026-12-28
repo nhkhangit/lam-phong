@@ -49,7 +49,7 @@ async function downloadGLB(page) {
   return doc
 }
 
-test('Draft face, independent armor, sword and animation selection survive GLB export', { timeout: 300000 }, async t => {
+test('Draft face, independent armor, sword and animation selection survive GLB export', { timeout: 420000 }, async t => {
   const server = localSite()
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   t.after(() => server.close())
@@ -85,7 +85,12 @@ test('Draft face, independent armor, sword and animation selection survive GLB e
   assert.ok(!names.some(name => /Giáp vai.+L$/.test(name)))
   assert.ok(names.some(name => name.startsWith('Kiếm')))
   assert.equal(full.animations.length, 6)
-  assert.equal(full.meshes.filter(mesh => mesh.weights).length, 2)
+  assert.equal(full.meshes.filter(mesh => mesh.weights).length, 17)
+  const hairMesh = full.meshes.find(mesh => mesh.name === 'Tóc • Huyền Vân')
+  assert.deepEqual(hairMesh.extras.targetNames, ['Gió nhẹ', 'Ngự phong', 'Làn gió'])
+  const robe = full.meshes.find(mesh => mesh.name === 'Tà áo • Phù Vân')
+  assert.ok(robe.extras.targetNames.includes('Đá cao'))
+  assert.equal(robe.weights.length, 6)
   const hair = full.materials.find(m => m.name === 'hair').pbrMetallicRoughness
   assert.ok(hair.baseColorFactor[0] > .1, 'Hàn Uyên has silver hair')
   await page.selectOption('#animation-set', 'rig')
@@ -95,5 +100,15 @@ test('Draft face, independent armor, sword and animation selection survive GLB e
   assert.equal(rig.meshes.length, full.meshes.length - 2)
   assert.ok(rig.meshes.every(m => !m.name.startsWith('Kiếm')))
   assert.deepEqual(packs, ['game.bin'])
+
+  await page.check('[value="studio"]')
+  await page.selectOption('#animation-set', 'current')
+  const studio = await downloadGLB(page)
+  assert.equal(studio.animations.length, 1)
+  assert.deepEqual(studio.meshes.map(m => m.name), rig.meshes.map(m => m.name))
+  const triangles = doc => doc.meshes.flatMap(m => m.primitives)
+    .reduce((sum, p) => sum + doc.accessors[p.indices].count / 3, 0)
+  assert.ok(triangles(studio) > triangles(rig))
+  assert.deepEqual(packs.sort(), ['game.bin', 'studio-body.bin', 'studio-gear.bin'])
   assert.deepEqual(errors, [])
 })

@@ -121,10 +121,10 @@
     function portrait(az=0, reset=false) {
       stopInertia()
       manual = true
-      const span = closeSculpt ? .266 : .411
+      const span = closeSculpt ? .266 : .459
       const distance = reset ? span * previousFit / slope(camera.fov) : controls.getDistance()
       if (closeSculpt) controls.target.set(0, 1.795, .102)
-      else controls.target.set(0, 1.837, .073)
+      else controls.target.set(0, 1.825, .073)
       place(radians(az), radians(1.6), distance)
       controls.update()
       app.invalidate()
