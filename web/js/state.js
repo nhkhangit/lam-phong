@@ -23,7 +23,7 @@
   }
   document.getElementById('robe-label').textContent = profile.outfit
   document.getElementById('source-blend').href =
-    'https://games.geometal.store/lam-phong/downloads/v4.0.0/' + profile.file + '-' + profile.set + '.blend'
+    'https://games.geometal.store/lam-phong/downloads/v4.0.1/' + profile.file + '-' + profile.set + '.blend'
 
   window.ThanhVan = {
     profile,

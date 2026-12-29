@@ -32,6 +32,27 @@ function localSite() {
   })
 }
 
+// A stitch across the split in the back of the robe can stretch across
+// both legs during a high kick. Check each triangle and its bone influences.
+function checkBackEmbroidery(doc, primitive, ids, contents) {
+  const { POSITION, JOINTS_0, WEIGHTS_0 } = primitive.attributes
+  const xyz = contents(POSITION, Float32Array)
+  const joints = contents(JOINTS_0, Uint8Array)
+  const weights = contents(WEIGHTS_0, Uint16Array)
+  const bones = doc.skins[0].joints.map(id => doc.nodes[id].name)
+  const side = vertex => xyz[3 * vertex] > 0 ? '.L' : '.R'
+  for (let i = 0; i < ids.length; i += 3) {
+    const panel = side(ids[i])
+    assert.equal(side(ids[i + 1]), panel, 'Stitch crosses the back vent')
+    assert.equal(side(ids[i + 2]), panel, 'Stitch crosses the back vent')
+  }
+  for (let i = 0; i < joints.length; i++) {
+    if (!weights[i]) continue
+    const bone = bones[joints[i]]
+    assert.ok(bone.endsWith(side(Math.floor(i / 4))), 'Stitch attached to opposite panel via ' + bone)
+  }
+}
+
 async function downloadGLB(page) {
   const [file] = await Promise.all([
     page.waitForEvent('download'),
@@ -49,13 +70,18 @@ async function downloadGLB(page) {
 
   // Blender discards collapsed faces that the glTF validator permits.
   const binary = 28 + bytes.readUInt32LE(12)
+  function contents(index, ArrayType) {
+    const accessor = doc.accessors[index]
+    const view = doc.bufferViews[accessor.bufferView]
+    const offset = binary + (view.byteOffset || 0) + (accessor.byteOffset || 0)
+    const columns = { SCALAR: 1, VEC3: 3, VEC4: 4 }
+    return new ArrayType(bytes.buffer, bytes.byteOffset + offset, accessor.count * columns[accessor.type])
+  }
   for (const mesh of doc.meshes) {
     for (const primitive of mesh.primitives) {
       const accessor = doc.accessors[primitive.indices]
-      const view = doc.bufferViews[accessor.bufferView]
-      const offset = binary + (view.byteOffset || 0) + (accessor.byteOffset || 0)
-      const Index = accessor.componentType === 5123 ? Uint16Array : Uint32Array
-      const ids = new Index(bytes.buffer, bytes.byteOffset + offset, accessor.count)
+      const ids = contents(primitive.indices, accessor.componentType === 5123 ? Uint16Array : Uint32Array)
+      if (mesh.name === 'Thêu • Sóng biếc') checkBackEmbroidery(doc, primitive, ids, contents)
       for (let i = 0; i < ids.length; i += 3) {
         const a = ids[i], b = ids[i + 1], c = ids[i + 2]
         if (a === b || a === c || b === c) assert.fail(mesh.name + ' has a collapsed triangle')
@@ -130,6 +156,7 @@ async function checkExport(t, female) {
   assert.ok(robe.extras.targetNames.includes('Đá cao'))
   assert.equal(robe.weights.length, female ? 6 : 9)
   if (female) {
+    assert.ok(names.includes('Thêu • Sóng biếc'))
     const lotus = full.meshes.find(m => m.name === 'Thêu • Liên Trì')
     assert.ok(lotus.extras.targetNames.includes('Lướt trái'))
   } else {

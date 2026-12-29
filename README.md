@@ -4,8 +4,8 @@ Tạo nhân vật tiên hiệp trên trình duyệt, thử võ và xuất GLB đ
 
 | Nhân vật | Chỉnh trên web | Tệp Blender | GLB mẫu có kiếm |
 | --- | --- | --- | --- |
-| [Lâm Phong · Bạch Vũ](https://games.geometal.store/lam-phong/) | [Chỉnh mặt](https://games.geometal.store/lam-phong/#chinh-mat) | [199,1 MB](https://games.geometal.store/lam-phong/downloads/v4.0.0/LamPhong-BachVu.blend) | [43,6 MB](https://games.geometal.store/lam-phong/downloads/v4.0.0/LamPhong-BachVu.glb) |
-| [Vân Ly · Thanh Liên](https://games.geometal.store/lam-phong/?nhan-vat=van-ly) | [Chỉnh mặt](https://games.geometal.store/lam-phong/?nhan-vat=van-ly#chinh-mat) | [148,1 MB](https://games.geometal.store/lam-phong/downloads/v4.0.0/VanLy-ThanhLien.blend) | [28,2 MB](https://games.geometal.store/lam-phong/downloads/v4.0.0/VanLy-ThanhLien.glb) |
+| [Lâm Phong · Bạch Vũ](https://games.geometal.store/lam-phong/) | [Chỉnh mặt](https://games.geometal.store/lam-phong/#chinh-mat) | [199,1 MB](https://games.geometal.store/lam-phong/downloads/v4.0.1/LamPhong-BachVu.blend) | [43,6 MB](https://games.geometal.store/lam-phong/downloads/v4.0.1/LamPhong-BachVu.glb) |
+| [Vân Ly · Thanh Liên](https://games.geometal.store/lam-phong/?nhan-vat=van-ly) | [Chỉnh mặt](https://games.geometal.store/lam-phong/?nhan-vat=van-ly#chinh-mat) | [147,2 MB](https://games.geometal.store/lam-phong/downloads/v4.0.1/VanLy-ThanhLien.blend) | [28,3 MB](https://games.geometal.store/lam-phong/downloads/v4.0.1/VanLy-ThanhLien.glb) |
 
 ![Chỉnh mặt Lâm Phong ở góc ba phần tư trong Geometal Games](preview/editor.png)
 
@@ -23,8 +23,8 @@ GLB 2.0 dùng đơn vị mét, trục Y hướng lên. Các bộ phận là lư�
 | Tùy chọn | Lâm Phong | Vân Ly |
 | --- | ---: | ---: |
 | Chiều cao cơ thể từ gót đến đỉnh sọ | 1,91 m | 1,75 m |
-| Cho game · tam giác trong GLB mẫu | 490.688 | 467.847 |
-| Bản gốc · cùng trang bị và kiếm | 3.328.582 | 3.183.128 |
+| Cho game · tam giác trong GLB mẫu | 490.688 | 468.141 |
+| Bản gốc · cùng trang bị và kiếm | 3.328.582 | 3.186.998 |
 | Dữ liệu tải thêm khi xuất bản gốc | 77 MB | 71 MB |
 | Số đoạn chuyển động và tư thế | 7 | 6 |
 
